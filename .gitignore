@@ -151,3 +151,10 @@ gateway/codes.json
 boost-codes*.txt
 gateway/.env
 tools/codegen/.env
+
+# Local-only: the Pi side, the code generator and the schema. Never published.
+gateway/
+tools/
+google/
+scripts/
+supabase/
