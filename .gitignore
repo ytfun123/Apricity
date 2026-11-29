@@ -144,3 +144,10 @@ vite.config.ts.timestamp-*
 
 #api keys
 api_keys.txt
+
+# AI gateway local state — never commit live codes or boost assignments
+gateway/state.json
+gateway/codes.json
+boost-codes*.txt
+gateway/.env
+tools/codegen/.env

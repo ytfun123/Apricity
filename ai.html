@@ -1,0 +1,1895 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Apricity AI</title>
+<link rel="icon" href="/favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script>
+  // Same key index.html writes, so the assistant opens in whatever theme the
+  // visitor picked. Runs before the stylesheet paints, so there is no flash.
+  try {
+    var t = localStorage.getItem('apricity-theme-choice');
+    if (t) document.documentElement.setAttribute('data-theme', t);
+  } catch (e) {}
+</script>
+<style>
+  /* ---------- Apricity theme tokens ----------
+     The exact palette index.html uses, so the assistant matches the rest of
+     the site in every theme. The theme name is read from localStorage by the
+     inline script in <head>, before the first paint. */
+  :root {
+    --md-sys-color-primary: #8B5000;
+    --md-sys-color-on-primary: #FFFFFF;
+    --md-sys-color-primary-container: #FFDCC0;
+    --md-sys-color-on-primary-container: #2D1600;
+    --md-sys-color-surface: #FFFBFF;
+    --md-sys-color-on-surface: #201A17;
+    --md-sys-color-on-surface-variant: #51443D;
+    --md-sys-color-outline: #85736B;
+    --md-sys-color-surface-container-low: #F8EEE8;
+    --md-sys-color-surface-container: #F2E8E2;
+    --md-sys-color-surface-container-high: #ECE2DC;
+    --md-sys-color-surface-container-highest: #E6DCD6;
+    --font-ui: 'Outfit', sans-serif;
+    --font-tabs: 'Inter', sans-serif;
+    --ok: #2F8F5B;
+    --warn: #B26A00;
+    --bad: #C0392B;
+  }
+  [data-theme="orange-dark"] {
+    --md-sys-color-primary: #FFB870;
+    --md-sys-color-on-primary: #4A2800;
+    --md-sys-color-primary-container: #693C00;
+    --md-sys-color-on-primary-container: #FFDCC0;
+    --md-sys-color-surface: #201A17;
+    --md-sys-color-on-surface: #ECE0DA;
+    --md-sys-color-on-surface-variant: #D7C2B8;
+    --md-sys-color-outline: #9F8D84;
+    --md-sys-color-surface-container-low: #2C2420;
+    --md-sys-color-surface-container: #332A26;
+    --md-sys-color-surface-container-high: #3E312C;
+    --md-sys-color-surface-container-highest: #493A34;
+  }
+  [data-theme="blue-light"] {
+    --md-sys-color-primary: #0061A4;
+    --md-sys-color-on-primary: #FFFFFF;
+    --md-sys-color-primary-container: #D1E4FF;
+    --md-sys-color-on-primary-container: #001D36;
+    --md-sys-color-surface: #FDFCFF;
+    --md-sys-color-on-surface: #1A1C1E;
+    --md-sys-color-on-surface-variant: #42474E;
+    --md-sys-color-outline: #73777F;
+    --md-sys-color-surface-container-low: #F4F3F7;
+    --md-sys-color-surface-container: #EEF0F4;
+    --md-sys-color-surface-container-high: #E8EAEE;
+    --md-sys-color-surface-container-highest: #E2E2E6;
+  }
+  [data-theme="blue-dark"] {
+    --md-sys-color-primary: #A4C9FE;
+    --md-sys-color-on-primary: #003258;
+    --md-sys-color-primary-container: #00497E;
+    --md-sys-color-on-primary-container: #D1E4FF;
+    --md-sys-color-surface: #1A1C1E;
+    --md-sys-color-on-surface: #E2E2E6;
+    --md-sys-color-on-surface-variant: #C3C7CF;
+    --md-sys-color-outline: #8D9199;
+    --md-sys-color-surface-container-low: #222528;
+    --md-sys-color-surface-container: #282A2D;
+    --md-sys-color-surface-container-high: #323538;
+    --md-sys-color-surface-container-highest: #3D4043;
+  }
+  [data-theme="green-light"] {
+    --md-sys-color-primary: #006D3A;
+    --md-sys-color-on-primary: #FFFFFF;
+    --md-sys-color-primary-container: #98F7B5;
+    --md-sys-color-on-primary-container: #00210E;
+    --md-sys-color-surface: #FBFDF8;
+    --md-sys-color-on-surface: #1A1C19;
+    --md-sys-color-on-surface-variant: #414941;
+    --md-sys-color-outline: #72796F;
+    --md-sys-color-surface-container-low: #F1F4EE;
+    --md-sys-color-surface-container: #EBEEE8;
+    --md-sys-color-surface-container-high: #E5E9E2;
+    --md-sys-color-surface-container-highest: #DFE3DC;
+  }
+  [data-theme="green-dark"] {
+    --md-sys-color-primary: #7CDB96;
+    --md-sys-color-on-primary: #00391C;
+    --md-sys-color-primary-container: #00522A;
+    --md-sys-color-on-primary-container: #98F7B5;
+    --md-sys-color-surface: #191C1A;
+    --md-sys-color-on-surface: #E1E3DF;
+    --md-sys-color-on-surface-variant: #C1C9BE;
+    --md-sys-color-outline: #8C9389;
+    --md-sys-color-surface-container-low: #202521;
+    --md-sys-color-surface-container: #252B27;
+    --md-sys-color-surface-container-high: #303630;
+    --md-sys-color-surface-container-highest: #3A413A;
+  }
+  [data-theme="lavender-light"] {
+    --md-sys-color-primary: #6750A4;
+    --md-sys-color-on-primary: #FFFFFF;
+    --md-sys-color-primary-container: #EADDFF;
+    --md-sys-color-on-primary-container: #21005D;
+    --md-sys-color-surface: #FFFBFE;
+    --md-sys-color-on-surface: #1C1B1F;
+    --md-sys-color-on-surface-variant: #49454F;
+    --md-sys-color-outline: #79747E;
+    --md-sys-color-surface-container-low: #F7F2FA;
+    --md-sys-color-surface-container: #F3EDF7;
+    --md-sys-color-surface-container-high: #ECE6F0;
+    --md-sys-color-surface-container-highest: #E6E0E9;
+  }
+  [data-theme="lavender-dark"] {
+    --md-sys-color-primary: #D0BCFF;
+    --md-sys-color-on-primary: #381E72;
+    --md-sys-color-primary-container: #4F378B;
+    --md-sys-color-on-primary-container: #EADDFF;
+    --md-sys-color-surface: #1C1B1F;
+    --md-sys-color-on-surface: #E6E1E5;
+    --md-sys-color-on-surface-variant: #CAC4D0;
+    --md-sys-color-outline: #938F99;
+    --md-sys-color-surface-container-low: #211F26;
+    --md-sys-color-surface-container: #2B2930;
+    --md-sys-color-surface-container-high: #36343B;
+    --md-sys-color-surface-container-highest: #444249;
+  }
+  [data-theme="amoled"] {
+    --md-sys-color-primary: #FFFFFF;
+    --md-sys-color-on-primary: #000000;
+    --md-sys-color-primary-container: #333333;
+    --md-sys-color-on-primary-container: #FFFFFF;
+    --md-sys-color-surface: #000000;
+    --md-sys-color-on-surface: #FFFFFF;
+    --md-sys-color-on-surface-variant: #D0D0D0;
+    --md-sys-color-outline: #444444;
+    --md-sys-color-surface-container-low: #080808;
+    --md-sys-color-surface-container: #101010;
+    --md-sys-color-surface-container-high: #181818;
+    --md-sys-color-surface-container-highest: #242424;
+  }
+  [data-theme="amoled-inverted"] {
+    --md-sys-color-primary: #000000;
+    --md-sys-color-on-primary: #FFFFFF;
+    --md-sys-color-primary-container: #E8E8E8;
+    --md-sys-color-on-primary-container: #000000;
+    --md-sys-color-surface: #FFFFFF;
+    --md-sys-color-on-surface: #000000;
+    --md-sys-color-on-surface-variant: #454545;
+    --md-sys-color-outline: #8A8A8A;
+    --md-sys-color-surface-container-low: #F7F7F7;
+    --md-sys-color-surface-container: #EFEFEF;
+    --md-sys-color-surface-container-high: #E8E8E8;
+    --md-sys-color-surface-container-highest: #DEDEDE;
+  }
+  /* Status colours need to stay readable on a dark surface too. */
+  [data-theme$="-dark"], [data-theme="amoled"] {
+    --ok: #5FD69A;
+    --warn: #F0B34B;
+    --bad: #EF6B6B;
+  }
+
+  /* ---------- derived tokens ---------- */
+  :root {
+    --bg: var(--md-sys-color-surface);
+    --panel: var(--md-sys-color-surface-container-low);
+    --panel-2: var(--md-sys-color-surface-container);
+    --line: color-mix(in srgb, var(--md-sys-color-outline) 35%, transparent 65%);
+    --line-soft: color-mix(in srgb, var(--md-sys-color-outline) 20%, transparent 80%);
+    --text: var(--md-sys-color-on-surface);
+    --muted: var(--md-sys-color-outline);
+    --accent: var(--md-sys-color-primary);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.55 var(--font-ui);
+    display: flex;
+    flex-direction: column;
+    transition: background-color .35s cubic-bezier(.4,0,.2,1), color .35s;
+  }
+  header {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    background: var(--bg);
+  }
+  header h1 {
+    font-size: 17px;
+    margin: 0;
+    letter-spacing: .01em;
+    font-weight: 700;
+    color: var(--accent);
+  }
+  header a { color: var(--muted); text-decoration: none; font-size: 13px; margin-left: auto; }
+  header a:hover { color: var(--text); }
+
+  /* Hamburger at the top-left, the way Claude and ChatGPT open their chat
+     list. Square and quiet so it reads as an icon, not a second action. */
+  .icon-btn {
+    flex: 0 0 auto;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    line-height: 0;
+    color: var(--muted);
+  }
+  .icon-btn svg { display: block; }
+  .icon-btn:hover { color: var(--text); }
+  /* button.ghost sets its own padding and outranks .icon-btn, which pushed the
+     glyph off-centre; this is specific enough to win. */
+  button.icon-btn.ghost { padding: 0; }
+  .pill {
+    font-size: 12.5px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--muted);
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+  .dot.idle { background: var(--ok); }
+  .dot.busy { background: var(--warn); }
+  .dot.heavy, .dot.offline { background: var(--bad); }
+
+  main {
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    /* One row that fills the height, so the composer sits on the bottom edge
+       instead of floating above empty space. */
+    grid-template-rows: minmax(0, 1fr);
+    min-height: 0;
+    transition: grid-template-columns .18s ease;
+  }
+  @media (max-width: 860px) {
+    /* Narrow screens: the chat column keeps the height and the boost panel
+       drops below it, scrolling inside itself. */
+    main {
+      /* minmax(0, 1fr), not 1fr: a bare fr track refuses to shrink below its
+         min-content width, which pushed the column past the viewport. */
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr) auto;
+    }
+    /* Turn/boost info goes on top and the conversation fills what is left, so
+       the composer is the last thing on the screen. */
+    main section { order: 2; }
+    aside {
+      order: 1;
+      border-left: 0 !important;
+      border-bottom: 1px solid var(--line);
+      max-height: 34vh;
+    }
+    .aside-inner { width: 100%; }
+    body.aside-closed aside { display: none; }
+  }
+
+  #log {
+    /* Takes every pixel the composer and notices don't need, so the composer
+       always ends up on the bottom edge. */
+    flex: 1;
+    overflow-y: auto;
+    padding: 22px 20px 8px;
+    scroll-behavior: smooth;
+    min-height: 0;
+  }
+  .msg { margin-bottom: 18px; max-width: 720px; }
+  .who { font-size: 11.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin-bottom: 5px; }
+  .bubble {
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    background: var(--panel-2);
+    border: 1px solid var(--line-soft);
+    border-radius: 18px 18px 18px 6px;
+    padding: 11px 15px;
+  }
+  .msg.me { margin-left: auto; }
+  .msg.me .who { text-align: right; }
+  .msg.me .bubble {
+    background: var(--md-sys-color-primary-container);
+    color: var(--md-sys-color-on-primary-container);
+    border-color: transparent;
+    border-radius: 18px 18px 6px 18px;
+  }
+  .caret::after { content: "▍"; animation: blink 1s steps(2) infinite; color: var(--accent); }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  #queued {
+    display: none;
+    margin: 0 20px 10px;
+    padding: 10px 14px;
+    border: 1px solid transparent;
+    background: var(--md-sys-color-primary-container);
+    color: var(--md-sys-color-on-primary-container);
+    border-radius: 14px;
+    font-size: 13.5px;
+  }
+
+  #attachStrip { display: none; gap: 8px; padding: 12px 20px 0; flex-wrap: wrap; }
+  #attachStrip.on { display: flex; }
+
+  /* Why the composer is greyed out: the agent is on someone else's message, or
+     this browser is inside its own breather. */
+  #gateNote {
+    display: none;
+    margin: 0 20px 8px;
+    padding: 9px 13px;
+    border: 1px solid var(--line-soft);
+    border-radius: 12px;
+    background: var(--md-sys-color-surface-container);
+    color: var(--md-sys-color-on-surface-variant);
+    font-size: 12.5px;
+  }
+  #gateNote.on { display: block; }
+  .thumb {
+    position: relative;
+    width: 64px;
+    height: 64px;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+  }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .thumb .rm {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, .75);
+    color: #fff;
+    font-size: 12px;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .thumb .spin {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: rgba(0, 0, 0, .6);
+    color: #fff;
+    font-size: 13px;
+  }
+  form {
+    display: flex;
+    gap: 10px;
+    /* Bottom-most element: only enough padding to keep the pill off the edge. */
+    padding: 12px 20px calc(8px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+    flex-shrink: 0;
+    background: var(--bg);
+  }
+  .attach {
+    flex: 0 0 46px;
+    width: 46px;
+    padding: 0;
+    font-size: 22px;
+    line-height: 1;
+    font-weight: 400;
+  }
+  textarea {
+    flex: 1;
+    resize: none;
+    min-height: 46px;
+    max-height: 160px;
+    padding: 12px 16px;
+    border-radius: 20px;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--text);
+    font: inherit;
+    outline: none;
+  }
+  textarea:focus { border-color: var(--accent); }
+  textarea::placeholder { color: var(--muted); }
+  button {
+    font: inherit;
+    font-weight: 600;
+    padding: 0 20px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    background: var(--accent);
+    color: var(--md-sys-color-on-primary);
+    cursor: pointer;
+    transition: filter .15s, opacity .15s;
+  }
+  button:hover:not(:disabled) { filter: brightness(1.06); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.ghost {
+    background: transparent;
+    border-color: var(--line);
+    color: var(--text);
+    font-weight: 500;
+    padding: 9px 14px;
+  }
+
+  aside {
+    position: relative;
+    /* Without this a grid item takes its min-content width, which pushed the
+       column 3px past the viewport and produced a stray scrollbar. */
+    min-width: 0;
+    border-left: 1px solid var(--line);
+    padding: 0;
+    overflow: hidden;
+    background: var(--panel);
+  }
+  /* The inner block keeps its full width while the column animates shut, so the
+     text does not reflow into a sliver on the way out. */
+  .aside-inner {
+    width: 320px;
+    box-sizing: border-box;
+    padding: 18px;
+    height: 100%;
+    overflow-y: auto;
+  }
+  body.aside-closed main { grid-template-columns: minmax(0, 1fr) 0px; }
+  body.aside-closed aside { border-left-width: 0; }
+  aside h2 {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    color: var(--muted);
+    margin: 0 0 10px;
+    font-weight: 600;
+  }
+  .card {
+    background: var(--panel-2);
+    border: 1px solid var(--line-soft);
+    border-radius: 18px;
+    padding: 14px;
+    margin-bottom: 16px;
+  }
+  .card p { margin: 0 0 10px; font-size: 13px; color: var(--muted); }
+  input[type=text] {
+    width: 100%;
+    padding: 10px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    text-transform: uppercase;
+    outline: none;
+  }
+  input[type=text]:focus { border-color: var(--accent); }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row > input[type=text] { flex: 1; }
+  .tiny { font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .note { font-size: 12.5px; padding: 9px 12px; border-radius: 12px; margin-top: 10px; display: none; }
+  .note.ok {
+    display: block;
+    background: color-mix(in srgb, var(--ok) 14%, transparent);
+    color: var(--ok);
+    border: 1px solid color-mix(in srgb, var(--ok) 40%, transparent);
+  }
+  .note.err {
+    display: block;
+    background: color-mix(in srgb, var(--bad) 14%, transparent);
+    color: var(--bad);
+    border: 1px solid color-mix(in srgb, var(--bad) 40%, transparent);
+  }
+
+  /* Embedded in the Apricity tab shell: the shell already shows the title and
+     a Back button, so only the live status and Clear chat stay here. */
+  body.embed header h1, body.embed header a { display: none; }
+
+  .badge {
+    display: inline-block;
+    font-size: 11px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: var(--md-sys-color-primary-container);
+    color: var(--md-sys-color-on-primary-container);
+    font-weight: 600;
+  }
+
+  /* ---------- Rules rail ----------
+     Welded to the right edge at every width so it is always one click away,
+     and it takes no room from the conversation. Hover lifts it, click opens
+     the rules; a hover-only popup would be useless on a phone. */
+  .rules-tab {
+    position: fixed;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 40;
+    writing-mode: vertical-rl;
+    padding: 16px 8px;
+    border: 1px solid var(--line);
+    border-right: 0;
+    border-radius: 14px 0 0 14px;
+    background: var(--panel);
+    color: var(--muted);
+    font: 600 11px/1 var(--font-tabs);
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background .15s, color .15s, padding .15s;
+  }
+  .rules-tab:hover,
+  .rules-tab:focus-visible {
+    background: var(--md-sys-color-primary-container);
+    color: var(--md-sys-color-on-primary-container);
+    padding-right: 13px;
+    outline: none;
+  }
+
+  dialog.rules {
+    width: calc(100% - 32px);
+    max-width: 560px;
+    max-height: 80vh;
+    overflow: auto;
+    padding: 22px 24px;
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    background: var(--bg);
+    color: var(--text);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, .28);
+  }
+  dialog.rules::backdrop { background: rgba(0, 0, 0, .45); }
+  dialog.rules h2 { margin: 0 0 14px; font-size: 18px; color: var(--accent); }
+  dialog.rules ol { margin: 0; padding-left: 20px; }
+  dialog.rules li { margin-bottom: 10px; font-size: 14px; line-height: 1.5; }
+  dialog.rules .close-row { display: flex; justify-content: flex-end; margin-top: 16px; }
+
+  /* A refused message: same shape, unmistakably not an answer. */
+  .bubble.blocked {
+    background: transparent;
+    border-color: var(--bad);
+    color: var(--bad);
+  }
+
+  /* ---------- Chat drawer ----------
+     Overlays the left edge instead of taking a third column: the boost panel
+     already owns the right side, and the chat should keep the room. */
+  /* The drawer slides into the page on a desktop: the body gains a 320px left
+     gutter and everything else moves over, so the conversation is never hidden
+     behind it. Below 640px there is no room to push, so it overlays instead. */
+  body { transition: padding-left .18s ease; }
+  /* Only push when there is room for it: at 900px the chat column would be
+     squeezed to a sliver, so mid-size screens keep the overlay. */
+  @media (min-width: 1000px) {
+    body.drawer-open { padding-left: 320px; }
+    .scrim { display: none; }
+  }
+  .scrim { position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, .42); }
+  .drawer {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: min(320px, 86vw);
+    z-index: 51;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px 14px;
+    /* Same colour as the conversation: it is a column of the page, not a sheet
+       floating on top of it. */
+    background: var(--bg);
+    color: var(--text);
+    border-right: 1px solid var(--line);
+    transform: translateX(-102%);
+    transition: transform .18s ease;
+  }
+  .drawer.open { transform: none; }
+  .drawer-head { display: flex; align-items: center; justify-content: space-between; }
+  .drawer-head h2 { margin: 0; font-size: 15px; }
+  .drawer-actions { display: flex; gap: 8px; }
+  .drawer-actions button { flex: 1; padding: 10px 12px; font-size: 13px; }
+  .drawer-actions button.ghost { flex: 0 0 auto; }
+  #chatList {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .chat-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 10px;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    cursor: pointer;
+    font-size: 13.5px;
+  }
+  .chat-row:hover { background: var(--panel-2); }
+  .chat-row.active {
+    background: var(--md-sys-color-primary-container);
+    color: var(--md-sys-color-on-primary-container);
+  }
+  .chat-row .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chat-row .meta { font-size: 10.5px; opacity: .6; }
+  .chat-row .acts { display: flex; gap: 2px; opacity: 0; }
+  .chat-row:hover .acts, .chat-row.active .acts { opacity: 1; }
+  .chat-row .acts button {
+    background: transparent;
+    border: 0;
+    color: inherit;
+    padding: 2px 5px;
+    font-size: 13px;
+    border-radius: 8px;
+  }
+  .chat-row .acts button:hover { background: rgba(0, 0, 0, .14); }
+  .chat-row input.rename {
+    flex: 1;
+    min-width: 0;
+    font: inherit;
+    font-size: 13.5px;
+    padding: 2px 6px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--text);
+    outline: none;
+  }
+  .badge.temp { background: transparent; border: 1px solid currentColor; font-size: 9px; padding: 1px 5px; }
+  .drawer-foot { margin: 0; color: var(--muted); }
+
+  /* ---------- Copy / download under each answer ---------- */
+  .msg-actions { display: flex; gap: 6px; margin-top: 6px; opacity: 0; transition: opacity .12s; }
+  .msg:hover .msg-actions, .msg-actions:focus-within { opacity: 1; }
+  @media (hover: none) { .msg-actions { opacity: 1; } }
+  .msg-actions button {
+    font: 600 11.5px/1 var(--font-tabs);
+    padding: 6px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .msg-actions button:hover { color: var(--accent); border-color: var(--accent); }
+  .msg-actions button.ok { color: var(--ok); border-color: var(--ok); }
+
+  /* ---------- Panel toggle ---------- */
+  .aside-toggle {
+    position: absolute;
+    top: 8px;
+    right: 10px;
+    z-index: 2;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    font-size: 16px;
+    line-height: 1;
+    color: var(--muted);
+  }
+  button.aside-toggle.ghost { padding: 0; }
+  .aside-toggle:hover { color: var(--text); }
+
+  /* Reopen tab: the Rules tab stays put, this one sits just above it. */
+  #asideShow {
+    display: none;
+    /* clear of the Rules tab, which is centred at 50% and ~79px tall */
+    top: calc(50% - 96px);
+    font-size: 10px;
+    padding: 12px 7px;
+  }
+  body.aside-closed #asideShow { display: block; }
+
+  .drawer-settings {
+    width: 100%;
+    padding: 10px 12px;
+    font-size: 13px;
+    text-align: left;
+  }
+
+  dialog.rules .field { display: block; margin: 0 0 14px; font-size: 13px; }
+  dialog.rules .field span { display: block; margin-bottom: 6px; color: var(--muted); }
+  dialog.rules input[type=text],
+  dialog.rules select {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 10px 14px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--text);
+    font: inherit;
+    /* the boost-code field is uppercase and pill-shaped; this one is neither */
+    text-transform: none;
+    outline: none;
+  }
+  dialog.rules .close-row { gap: 8px; }
+</style>
+</head>
+<body>
+
+<header>
+  <button class="ghost icon-btn" id="chatsBtn" type="button" aria-label="Your chats"
+          aria-controls="drawer" aria-expanded="false" title="Your chats">
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+      <path d="M3 6h18M3 12h18M3 18h18" fill="none" stroke="currentColor"
+            stroke-width="2" stroke-linecap="round" />
+    </svg>
+  </button>
+  <h1>Apricity AI</h1>
+  <span class="pill" id="statusPill"><span class="dot" id="statusDot"></span><span id="statusText">checking…</span></span>
+  <a href="/">← back to Apricity</a>
+  <button class="ghost" id="clearBtn" type="button" style="padding:6px 12px;font-size:13px;">Clear chat</button>
+</header>
+
+<div class="scrim" id="scrim" hidden></div>
+<div class="drawer" id="drawer" aria-hidden="true" aria-label="Your chats">
+  <div class="drawer-head">
+    <h2>Your chats</h2>
+    <button class="ghost" id="drawerClose" type="button" aria-label="Close">×</button>
+  </div>
+  <div class="drawer-actions">
+    <button id="newChatBtn" type="button">New chat</button>
+    <button class="ghost" id="tempChatBtn" type="button"
+            title="Nothing is saved, and it disappears when you switch chats">Temp chat</button>
+  </div>
+  <ul id="chatList"></ul>
+  <button class="ghost drawer-settings" id="settingsBtn" type="button">⚙ Settings</button>
+  <p class="tiny drawer-foot">Chats are stored in this browser. Deleting one also deletes the images you
+    uploaded in it.</p>
+</div>
+
+<main>
+  <section style="display:flex;flex-direction:column;min-height:0;">
+    <div id="log">
+      <div class="msg">
+        <div class="who">Apricity</div>
+        <div class="bubble">Heads up: we're running a single agent, so replies can be slow when it's busy. Thanks for waiting — your message is in the queue.</div>
+      </div>
+    </div>
+    <div id="queued"></div>
+    <div id="attachStrip"></div>
+    <div id="gateNote"></div>
+    <form id="form">
+      <input type="file" id="fileInput" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
+      <button class="ghost attach" id="attachBtn" type="button" title="Attach an image">+</button>
+      <textarea id="input" rows="1" placeholder="Ask something… (Enter to send, Shift+Enter for a new line)"></textarea>
+      <button id="send" type="submit">Send</button>
+    </form>
+  </section>
+
+  <aside id="boostPanel">
+    <button class="ghost aside-toggle" id="asideHide" type="button" aria-label="Hide this panel" title="Hide panel">›</button>
+    <div class="aside-inner">
+    <h2>The line</h2>
+    <div class="card">
+      <p id="turnsText">Every message joins the line — first come, first served.</p>
+      <div class="tiny" id="gapText"></div>
+    </div>
+
+    <h2>Boosters</h2>
+    <div class="card">
+      <p id="boostState">No boost active. Boost the Discord server and you'll get a code — it lets you skip the queue.</p>
+      <div class="row" id="redeemRow">
+        <input type="text" id="code" placeholder="APR-L1-XXXX-XXXX" autocomplete="off" spellcheck="false">
+        <button class="ghost" id="redeemBtn" type="button">Use</button>
+      </div>
+      <div class="note" id="boostNote"></div>
+    </div>
+
+    <div class="card" id="tradeCard" style="display:none;">
+      <p>You start at 10s between messages. Trading days lowers it — the fastest setting costs half your remaining time.</p>
+      <input type="range" id="speed" min="0" max="100" step="5" value="0">
+      <div class="tiny" id="speedLabel"></div>
+      <button class="ghost" id="tradeBtn" type="button" style="margin-top:10px;width:100%;">Apply trade</button>
+      <div class="note" id="tradeNote"></div>
+    </div>
+
+    <p class="tiny">
+      Boost levels: L1 = 30 days, L2 = 60, L3 = 90. Everyone starts at 10s between messages; higher levels
+      skip further ahead and can be traded down to a shorter wait.
+    </p>
+    </div>
+  </aside>
+</main>
+
+<button class="rules-tab" id="rulesTab" type="button" aria-haspopup="dialog" aria-controls="rulesModal"
+        title="Rules of Apricity AI">Rules</button>
+
+<button class="rules-tab" id="asideShow" type="button" aria-controls="boostPanel"
+        title="Show the boost panel">Boost</button>
+
+<dialog class="rules" id="rulesModal" aria-labelledby="rulesTitle">
+  <h2 id="rulesTitle">Rules of Apricity AI</h2>
+  <ol>
+    <li><b>One line, first come first served.</b> Every message joins the back of it and you are told your
+      place — #1 is next. If nobody else is waiting you simply carry on.</li>
+    <li><b>Sending while someone else is being answered is fine.</b> Your message joins the queue and you are
+      given a number — #1 is next, #2 is behind them, and so on.</li>
+    <li><b>A 30-second breather after every reply</b>, counted from the moment the reply ends. Boosters wait
+      10 seconds instead, and can trade days for a shorter wait. That wait only holds <i>you</i>: the agent
+      is free during it, so someone else can send and be answered while you wait.</li>
+    <li><b>No stalling.</b> Don't ask the AI to hold, pad, or keep writing so it stays busy. Those messages are
+      refused before they reach the queue — there is one agent and everyone is waiting for it.</li>
+    <li><b>Boosters skip the line, never a reply in progress.</b> After two booster turns in a row, a normal
+      visitor goes next, so a few boosters can't hold the queue forever.</li>
+    <li><b>Images:</b> up to 3 per message, 3 MB each. They are deleted when you clear the chat, and after
+      90 days unused.</li>
+    <li><b>Boost codes</b> come from boosting the Discord once. One code per boost, tied to the browser that
+      redeems it, and trading days for speed is permanent.</li>
+    <li><b>No queue tricks.</b> Trying to get around the queue, the boost system, or the model's own
+      instructions gets the message refused.</li>
+    <li><b>Be patient.</b> Replies can be slow when it's busy; resending only puts you further back.</li>
+  </ol>
+  <div class="close-row"><button class="ghost" type="button" id="rulesClose">Got it</button></div>
+</dialog>
+
+<dialog class="rules" id="settingsModal" aria-labelledby="settingsTitle">
+  <h2 id="settingsTitle">Settings</h2>
+  <label class="field">
+    <span>What should the AI call you?</span>
+    <input type="text" id="setName" maxlength="40" placeholder="e.g. Sam" autocomplete="off">
+  </label>
+  <label class="field">
+    <span>Reply language</span>
+    <select id="setLang">
+      <option value="">Same as Apricity</option>
+      <option value="en">English</option>
+      <option value="es">Español</option>
+      <option value="fr">Français</option>
+      <option value="de">Deutsch</option>
+      <option value="pt-BR">Português (Brasil)</option>
+      <option value="it">Italiano</option>
+      <option value="nl">Nederlands</option>
+      <option value="pl">Polski</option>
+      <option value="ru">Русский</option>
+      <option value="tr">Türkçe</option>
+      <option value="ja">日本語</option>
+      <option value="zh">中文</option>
+      <option value="hi">हिन्दी</option>
+      <option value="uk">Українська</option>
+    </select>
+  </label>
+  <p class="tiny">Both are stored in this browser only, and are sent with your messages so the AI can use
+    them. Clear the name to go back to no name.</p>
+  <div class="close-row">
+    <button class="ghost" type="button" id="settingsCancel">Cancel</button>
+    <button type="button" id="settingsSave">Save</button>
+  </div>
+</dialog>
+
+<script>
+  if (location.search.indexOf('embed=1') !== -1) document.body.classList.add('embed');
+(() => {
+  const log = document.getElementById('log');
+  const form = document.getElementById('form');
+  const input = document.getElementById('input');
+  const sendBtn = document.getElementById('send');
+  const queuedBox = document.getElementById('queued');
+  const gateNote = document.getElementById('gateNote');
+
+  const statusDot = document.getElementById('statusDot');
+  const statusText = document.getElementById('statusText');
+  const gapText = document.getElementById('gapText');
+
+  // ---------------------------------------------------------------- chats
+  // Chats are per browser. There are no accounts, so localStorage is the only
+  // honest home for them; only uploads touch the server, and each chat carries
+  // the ids it uploaded so deleting one chat deletes exactly those images.
+  const STORE_KEY = 'apricity-ai-chats';
+
+  // ---------------------------------------------------------------- settings
+  // Name and reply language. Browser-only, like the chats, and sent with every
+  // message so the gateway can put them in the system prompt.
+  const SETTINGS_KEY = 'apricity-ai-settings';
+  const settings = { name: '', lang: '' };
+
+  // Apricity's own selector writes this key (index.html → Interface Language).
+  // "Same as Apricity" means: follow it, including future changes.
+  function siteLang() {
+    try { return localStorage.getItem('apricity-language') || ''; } catch { return ''; }
+  }
+
+  function loadSettings() {
+    try {
+      const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
+      if (s && typeof s === 'object') {
+        settings.name = String(s.name || '').slice(0, 40);
+        settings.lang = String(s.lang || '');
+      }
+    } catch { /* ignore a broken value */ }
+  }
+
+  function saveSettings() {
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* private mode */ }
+  }
+
+  function profile() {
+    return { name: settings.name, lang: settings.lang || siteLang() };
+  }
+
+  const greetingText = () => 'Heads up' + (settings.name ? ', ' + settings.name : '') +
+    ": we're running a single agent, so replies can be slow when it's busy. Thanks for waiting — your message is in the queue.";
+
+  const state = { chats: [], active: null };
+  let tempChat = null; // memory only: gone when you switch chats or reload
+  let busy = false;
+
+  // Send gate. normalGapMs is what the gateway charges a normal visitor after a
+  // reply; a booster's own gap arrives with the done event instead.
+  let normalGapMs = 30_000;
+  let cooldownUntil = 0;
+  let cdTimer = null;
+
+  const scrim = document.getElementById('scrim');
+  const drawer = document.getElementById('drawer');
+  const chatList = document.getElementById('chatList');
+  const chatsBtn = document.getElementById('chatsBtn');
+  const drawerClose = document.getElementById('drawerClose');
+  const newChatBtn = document.getElementById('newChatBtn');
+  const tempChatBtn = document.getElementById('tempChatBtn');
+
+  const rid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+  const blankChat = (title) => ({ id: rid(), title: title || 'New chat', messages: [], files: [], updatedAt: Date.now() });
+  const activeChat = () => (tempChat && tempChat.id === state.active
+    ? tempChat
+    : state.chats.find((c) => c.id === state.active) || null);
+
+  function saveChats() {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify({ active: state.active, chats: state.chats }));
+    } catch {
+      /* private mode or a full quota: the session still works, nothing persists */
+    }
+  }
+
+  function loadChats() {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch { saved = null; }
+    if (saved && Array.isArray(saved.chats) && saved.chats.length) {
+      state.chats = saved.chats.map((c) => ({
+        id: String(c.id || rid()),
+        title: String(c.title || 'Chat').slice(0, 60),
+        messages: Array.isArray(c.messages)
+          ? c.messages.filter((m) => m && typeof m.content === 'string' && m.role).slice(-40)
+          : [],
+        files: Array.isArray(c.files) ? c.files.filter((x) => typeof x === 'string') : [],
+        updatedAt: Number(c.updatedAt) || Date.now(),
+      }));
+      state.active = state.chats.some((c) => c.id === saved.active) ? saved.active : state.chats[0].id;
+    } else {
+      const first = blankChat();
+      state.chats = [first];
+      state.active = first.id;
+      saveChats();
+    }
+  }
+
+  function autoTitle(chat) {
+    if (chat.title && chat.title !== 'New chat' && chat.title !== 'Temp chat') return;
+    const first = chat.messages.find((m) => m.role === 'user');
+    if (!first) return;
+    const t = String(first.content).replace(/\s+/g, ' ').trim();
+    if (t) chat.title = t.slice(0, 42) + (t.length > 42 ? '…' : '');
+  }
+
+  // ---------------------------------------------------------------- export
+  // The model is told to end a keepable answer with [[file: ext name]]. That
+  // line is the signature: it names the file and, through the extension, tells
+  // the browser which MIME type to write. No signature -> sniff the first code
+  // fence -> fall back to Markdown.
+  const MIME = {
+    md: 'text/markdown', txt: 'text/plain', json: 'application/json', csv: 'text/csv',
+    tsv: 'text/tab-separated-values', js: 'text/javascript', mjs: 'text/javascript',
+    ts: 'text/typescript', jsx: 'text/javascript', tsx: 'text/typescript', py: 'text/x-python',
+    rb: 'text/x-ruby', go: 'text/x-go', rs: 'text/x-rust', java: 'text/x-java',
+    c: 'text/x-c', h: 'text/x-c', cpp: 'text/x-c++', cs: 'text/x-csharp', php: 'text/x-php',
+    sql: 'application/sql', html: 'text/html', css: 'text/css', scss: 'text/x-scss',
+    xml: 'application/xml', yml: 'text/yaml', yaml: 'text/yaml', toml: 'text/plain',
+    sh: 'application/x-sh', bash: 'application/x-sh', ps1: 'text/plain', ini: 'text/plain',
+    conf: 'text/plain', log: 'text/plain', svg: 'image/svg+xml',
+  };
+  const SIGNATURE = /^[ \t]*\[\[[ \t]*file[ \t]*:[ \t]*([a-z0-9]{1,10})[ \t]+([^\]\n]{1,60}?)[ \t]*\]\][ \t]*$/im;
+  const FENCE_LANG = /```([a-z0-9+#-]{1,12})?\s*\n/i;
+  const FENCE_MAP = {
+    js: 'js', javascript: 'js', ts: 'ts', typescript: 'ts', python: 'py', py: 'py',
+    json: 'json', html: 'html', css: 'css', sql: 'sql', bash: 'sh', sh: 'sh', shell: 'sh',
+    yaml: 'yml', yml: 'yml', md: 'md', markdown: 'md', csv: 'csv', xml: 'xml',
+    java: 'java', go: 'go', rust: 'rs', c: 'c', cpp: 'cpp',
+  };
+
+  function stripSignature(text) {
+    return String(text ?? '').replace(SIGNATURE, '').replace(/\n{3,}/g, '\n\n').trim();
+  }
+
+  function fileFor(text) {
+    const raw = String(text ?? '');
+    const sig = raw.match(SIGNATURE);
+    if (sig) return { body: stripSignature(raw), ext: sig[1].toLowerCase(), name: sig[2].trim() };
+    const lang = (raw.match(FENCE_LANG) || [])[1];
+    const ext = lang ? FENCE_MAP[lang.toLowerCase()] : null;
+    return { body: raw, ext: ext || 'md', name: ext ? 'apricity-snippet' : 'apricity-answer' };
+  }
+
+  function downloadText(text) {
+    const { body, ext, name } = fileFor(text);
+    const base = String(name || 'apricity-answer').replace(/[^\w.\- ]+/g, '').replace(/\s+/g, '-').slice(0, 60) || 'apricity-answer';
+    const filename = base.toLowerCase().endsWith('.' + ext) ? base : base + '.' + ext;
+    const type = (MIME[ext] || 'text/plain') + ';charset=utf-8';
+    const url = URL.createObjectURL(new Blob([body], { type }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // The clipboard API needs https and a gesture; this fallback still works
+      // on plain http, which is how the page is opened locally.
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        ta.remove();
+        return ok;
+      } catch { return false; }
+    }
+  }
+
+  // ---------------------------------------------------------------- rendering
+  function addActions(bubble, text) {
+    const wrap = bubble.closest('.msg') || bubble.parentElement;
+    if (!wrap) return;
+    const box = el('div', 'msg-actions');
+
+    const copy = el('button', null, 'Copy');
+    copy.type = 'button';
+    copy.addEventListener('click', async () => {
+      const ok = await copyText(text);
+      copy.textContent = ok ? 'Copied' : 'Copy failed';
+      copy.classList.toggle('ok', ok);
+      setTimeout(() => { copy.textContent = 'Copy'; copy.classList.remove('ok'); }, 1500);
+    });
+
+    const dl = el('button', null, 'Download');
+    dl.type = 'button';
+    dl.title = 'Save this answer as a file';
+    dl.addEventListener('click', () => downloadText(text));
+
+    box.append(copy, dl);
+    wrap.appendChild(box);
+  }
+
+  function renderLog(chat) {
+    log.replaceChildren();
+    if (!chat) return;
+    if (chat === tempChat) {
+      addBubble('Apricity', 'Temporary chat: nothing here is saved, and it disappears when you switch chats.');
+    }
+    if (!chat.messages.length) {
+      addBubble('Apricity', greetingText());
+    } else {
+      chat.messages.forEach((m) => {
+        const mine = m.role === 'user';
+        const raw = String(m.content);
+        // The signature stays in storage and goes to the download button, but
+        // it is never shown in the bubble.
+        const bubble = addBubble(mine ? 'You' : 'Apricity', mine ? raw : stripSignature(raw), mine);
+        if (!mine) addActions(bubble, raw);
+      });
+    }
+    log.scrollTop = log.scrollHeight;
+  }
+
+  // ---------------------------------------------------------------- drawer
+  function openDrawer() {
+    scrim.hidden = false;
+    drawer.classList.add('open');
+    drawer.setAttribute('aria-hidden', 'false');
+    chatsBtn.setAttribute('aria-expanded', 'true');
+    // Desktop: pushes the page over instead of covering it.
+    document.body.classList.add('drawer-open');
+    paintChats();
+  }
+
+  function closeDrawer() {
+    scrim.hidden = true;
+    drawer.classList.remove('open');
+    drawer.setAttribute('aria-hidden', 'true');
+    chatsBtn.setAttribute('aria-expanded', 'false');
+    document.body.classList.remove('drawer-open');
+  }
+
+  function relTime(ts) {
+    const s = Math.max(0, Math.round((Date.now() - (ts || Date.now())) / 1000));
+    if (s < 60) return 'now';
+    if (s < 3600) return Math.round(s / 60) + 'm';
+    if (s < 86400) return Math.round(s / 3600) + 'h';
+    return Math.round(s / 86400) + 'd';
+  }
+
+  function paintChats() {
+    chatList.replaceChildren();
+    const chats = [...(tempChat ? [tempChat] : []), ...state.chats];
+    chats.forEach((chat) => {
+      const li = el('li', 'chat-row' + (chat.id === state.active ? ' active' : ''));
+      li.dataset.id = chat.id;
+      li.appendChild(el('span', 'title', chat.title || 'New chat'));
+      if (chat === tempChat) li.appendChild(el('span', 'badge temp', 'TEMP'));
+      li.appendChild(el('span', 'meta', relTime(chat.updatedAt)));
+
+      const acts = el('div', 'acts');
+      const ren = el('button', null, '✎');
+      ren.type = 'button';
+      ren.title = 'Rename';
+      ren.addEventListener('click', (e) => { e.stopPropagation(); startRename(li, chat); });
+      const del = el('button', null, '🗑');
+      del.type = 'button';
+      del.title = 'Delete';
+      del.addEventListener('click', (e) => { e.stopPropagation(); deleteChat(chat); });
+      acts.append(ren, del);
+      li.appendChild(acts);
+
+      li.addEventListener('click', () => {
+        if (chat.id === state.active) closeDrawer();
+        else openChat(chat.id);
+      });
+      chatList.appendChild(li);
+    });
+  }
+
+  function startRename(li, chat) {
+    const titleEl = li.querySelector('.title');
+    if (!titleEl || li.querySelector('input.rename')) return;
+    const field = document.createElement('input');
+    field.className = 'rename';
+    field.value = chat.title === 'New chat' || chat.title === 'Temp chat' ? '' : chat.title;
+    field.maxLength = 60;
+    field.placeholder = 'Chat name';
+    titleEl.replaceWith(field);
+    field.focus();
+    field.select();
+
+    let done = false;
+    const commit = (save) => {
+      if (done) return;
+      done = true;
+      if (save) {
+        const t = field.value.replace(/\s+/g, ' ').trim().slice(0, 60);
+        if (t) chat.title = t;
+        chat.updatedAt = Date.now();
+      }
+      saveChats();
+      paintChats();
+    };
+    field.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); commit(true); }
+      if (e.key === 'Escape') { e.preventDefault(); commit(false); }
+    });
+    field.addEventListener('click', (e) => e.stopPropagation());
+    field.addEventListener('blur', () => commit(true));
+  }
+
+  function openChat(id) {
+    // Leaving a temporary chat drops it, the way a temporary chat works.
+    if (tempChat && tempChat.id !== id) {
+      const gone = tempChat;
+      tempChat = null;
+      deleteChatFiles(gone);
+    }
+    state.active = id;
+    saveChats();
+    paintChats();
+    renderLog(activeChat());
+    closeDrawer();
+    input.focus();
+  }
+
+  function newChat(opts = {}) {
+    if (tempChat) {
+      const gone = tempChat;
+      tempChat = null;
+      deleteChatFiles(gone);
+    }
+    const chat = blankChat(opts.temp ? 'Temp chat' : 'New chat');
+    if (opts.temp) tempChat = chat;
+    else state.chats.unshift(chat);
+    state.active = chat.id;
+    saveChats();
+    paintChats();
+    renderLog(chat);
+    closeDrawer();
+    input.focus();
+  }
+
+  async function deleteChat(chat) {
+    if (!chat) return;
+    const label = chat.title || 'this chat';
+    if (!confirm('Delete "' + label + '"? Its messages and the images you uploaded in it are removed.')) return;
+    await deleteChatFiles(chat);
+    if (tempChat && chat.id === tempChat.id) tempChat = null;
+    state.chats = state.chats.filter((c) => c.id !== chat.id);
+    if (!state.chats.length) {
+      const fresh = blankChat();
+      state.chats = [fresh];
+      state.active = fresh.id;
+    } else if (state.active === chat.id) {
+      state.active = state.chats[0].id;
+    }
+    saveChats();
+    paintChats();
+    renderLog(activeChat());
+  }
+
+  async function deleteChatFiles(chat) {
+    const ids = chat && Array.isArray(chat.files) ? chat.files.slice(0, 100) : [];
+    if (!ids.length) return;
+    try {
+      await fetch('/api/ai?action=delete', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ files: ids }),
+      });
+    } catch {
+      /* offline: the 90-day sweep still picks them up */
+    }
+    chat.files = [];
+  }
+
+  // ---------------------------------------------------------------- helpers
+  const el = (tag, cls, text) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  };
+
+  function addBubble(who, text, mine) {
+    const wrap = el('div', 'msg' + (mine ? ' me' : ''));
+    wrap.appendChild(el('div', 'who', who));
+    const bubble = el('div', 'bubble', text || '');
+    wrap.appendChild(bubble);
+    log.appendChild(wrap);
+    log.scrollTop = log.scrollHeight;
+    return bubble;
+  }
+
+  function setNote(node, kind, text) {
+    node.className = 'note ' + kind;
+    node.textContent = text;
+  }
+
+  const fmt = (s) => (s < 60 ? Math.max(1, Math.round(s)) + 's' : Math.round(s / 60) + ' min');
+
+  // ---------------------------------------------------------------- status
+  // Copy comes from the gateway's state, never invented client-side, because
+  // only the backend knows how many people are actually waiting.
+  function paintStatus(s) {
+    statusDot.className = 'dot ' + s.state;
+    const n = s.activeUsers || 0;
+    if (s.state === 'idle') statusText.textContent = 'AI is free right now';
+    else if (s.state === 'offline') statusText.textContent = 'AI is offline';
+    else if (s.state === 'heavy') statusText.textContent = n + ' people waiting — it can take a while';
+    else statusText.textContent = (n === 1 ? '1 person is using the AI' : n + ' people are waiting') +
+      (s.etaSeconds ? ' · ~' + fmt(s.etaSeconds) : '');
+    if (s.normalGapMs) normalGapMs = s.normalGapMs;
+    gapText.textContent = 'Between your own messages: ' + Math.round(normalGapMs / 1000) +
+      's. That wait is yours alone — the agent stays free, so anyone else can send and be answered straight away.';
+    refreshSendState();
+  }
+
+  async function poll() {
+    try {
+      const r = await fetch('/api/ai?action=status', { cache: 'no-store' });
+      if (r.ok) paintStatus(await r.json());
+      else paintStatus({ state: 'offline' });
+    } catch {
+      paintStatus({ state: 'offline' });
+    }
+  }
+
+  // ---------------------------------------------------------------- send gate
+  // The only thing that stops a send is this browser's own breather. If the
+  // agent is busy with someone else you simply join the line and get a number.
+  function refreshSendState() {
+    const left = Math.max(0, cooldownUntil - Date.now());
+    sendBtn.disabled = busy || left > 0;
+    const note = !busy && left > 0
+      ? 'You can send again in ' + Math.ceil(left / 1000) + 's.'
+      : '';
+    gateNote.textContent = note;
+    gateNote.classList.toggle('on', !!note);
+  }
+
+  function startCooldown() {
+    if (cdTimer) clearInterval(cdTimer);
+    const tick = () => {
+      refreshSendState();
+      if (Date.now() >= cooldownUntil && cdTimer) {
+        clearInterval(cdTimer);
+        cdTimer = null;
+      }
+    };
+    cdTimer = setInterval(tick, 1000);
+    tick();
+  }
+
+  // ---------------------------------------------------------------- chat
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  async function send(rawText) {
+    if (busy) return;
+    // Inside this browser's own breather: nothing to send yet. Someone else
+    // being answered is not a reason to refuse - you just join the line.
+    if (Date.now() < cooldownUntil) {
+      refreshSendState();
+      return;
+    }
+    if (pending.some((p) => p.uploading)) {
+      alert('Still uploading — one moment.');
+      return;
+    }
+    const attachments = pending.filter((p) => p.id).map((p) => p.id);
+    const text = rawText.trim() || (attachments.length ? 'Describe this image.' : '');
+    if (!text) return;
+    const chat = activeChat();
+    if (!chat) return;
+    pending = [];
+    paintStrip();
+    busy = true;
+    refreshSendState();
+    queuedBox.style.display = 'none';
+
+    chat.messages.push({ role: 'user', content: text });
+    if (attachments.length) chat.files.push(...attachments);
+    autoTitle(chat);
+    chat.updatedAt = Date.now();
+    saveChats();
+    paintChats();
+
+    addBubble('You', text, true);
+    const bubble = addBubble('Apricity', '');
+    bubble.classList.add('caret');
+
+    try {
+      const res = await fetch('/api/ai?action=chat', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ messages: chat.messages.slice(-8), files: attachments, profile: profile() }),
+      });
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 429 && data.retryAfterMs) {
+          bubble.classList.remove('caret');
+          bubble.textContent = '';
+          cooldownUntil = Date.now() + data.retryAfterMs;
+          startCooldown();
+          addBubble('Apricity', 'Slow down a moment — you can send again in ' +
+            Math.ceil(data.retryAfterMs / 1000) + 's.');
+        } else if (res.status === 409) {
+          bubble.classList.remove('caret');
+          bubble.textContent = 'Still writing the last answer — one at a time, sorry.';
+        } else if (res.status === 403) {
+          // Refused by the rules guard, before it ever joined the queue.
+          bubble.classList.remove('caret');
+          bubble.classList.add('blocked');
+          bubble.textContent = data.error || 'That message looks like an attempt to break the rules.';
+        } else {
+          bubble.classList.remove('caret');
+          bubble.textContent = data.error || 'Something went wrong.';
+        }
+        return;
+      }
+
+      // The stream carries our own events: queued / start / delta / done / error.
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let buf = '';
+      let event = '';
+      let answer = '';
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let i;
+        while ((i = buf.indexOf('\n')) !== -1) {
+          const line = buf.slice(0, i).replace(/\r$/, '');
+          buf = buf.slice(i + 1);
+          if (!line) { event = ''; continue; }
+          if (line.startsWith(':')) continue;
+          if (line.startsWith('event:')) { event = line.slice(6).trim(); continue; }
+          if (!line.startsWith('data:')) continue;
+
+          let data = {};
+          try { data = JSON.parse(line.slice(5).trim()); } catch { continue; }
+
+          if (event === 'queued') {
+            queuedBox.style.display = 'block';
+            const pos = Math.max(1, data.position || 1);
+            queuedBox.textContent = pos === 1
+              ? '#1 in line — the agent takes your message next.'
+              : '#' + pos + ' in line' +
+                (data.etaSeconds ? ' · about ' + fmt(data.etaSeconds) + ' to go' : '') + '.';
+            paintStatus(data);
+          } else if (event === 'start') {
+            queuedBox.style.display = 'none';
+            bubble.classList.add('caret');
+          } else if (event === 'delta') {
+            answer += data.t || '';
+            bubble.textContent = answer;
+            log.scrollTop = log.scrollHeight;
+          } else if (event === 'error') {
+            bubble.classList.remove('caret');
+            bubble.textContent = data.error || 'The stream broke off.';
+          } else if (event === 'done') {
+            bubble.classList.remove('caret');
+            if (data.gapMs) {
+              cooldownUntil = Date.now() + data.gapMs;
+              startCooldown();
+            }
+          }
+        }
+      }
+
+      bubble.classList.remove('caret');
+      if (answer.trim()) {
+        // Stored with the signature, shown and acknowledged without it.
+        bubble.textContent = stripSignature(answer);
+        chat.messages.push({ role: 'assistant', content: answer });
+        chat.updatedAt = Date.now();
+        autoTitle(chat);
+        saveChats();
+        paintChats();
+        addActions(bubble, answer);
+      } else {
+        bubble.textContent = 'No answer came back. Try again.';
+      }
+    } catch (err) {
+      bubble.classList.remove('caret');
+      bubble.textContent = 'Could not reach the AI. It may be offline.';
+    } finally {
+      busy = false;
+      refreshSendState();
+      poll();
+    }
+  }
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    // Never eat what the person typed just because they hit Enter at a bad
+    // moment: the note above the composer says why nothing happened.
+    if (busy || Date.now() < cooldownUntil) {
+      refreshSendState();
+      return;
+    }
+    const text = input.value;
+    input.value = '';
+    input.style.height = 'auto';
+    send(text);
+  });
+
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      form.requestSubmit();
+    }
+  });
+
+  input.addEventListener('input', () => {
+    input.style.height = 'auto';
+    input.style.height = Math.min(160, input.scrollHeight) + 'px';
+  });
+
+  // ---------------------------------------------------------------- rules
+  const rulesTab = document.getElementById('rulesTab');
+  const rulesModal = document.getElementById('rulesModal');
+  const rulesClose = document.getElementById('rulesClose');
+
+  function openRules() {
+    if (typeof rulesModal.showModal === 'function') rulesModal.showModal();
+    else rulesModal.setAttribute('open', '');
+  }
+  function closeRules() {
+    if (typeof rulesModal.close === 'function') rulesModal.close();
+    else rulesModal.removeAttribute('open');
+  }
+  rulesTab.addEventListener('click', openRules);
+  rulesClose.addEventListener('click', closeRules);
+  // A click on the dimmed backdrop lands outside the panel's box.
+  rulesModal.addEventListener('click', (e) => {
+    const r = rulesModal.getBoundingClientRect();
+    const outside = e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    if (outside) closeRules();
+  });
+
+  // ---------------------------------------------------------------- boosts
+  const boostState = document.getElementById('boostState');
+  const redeemRow = document.getElementById('redeemRow');
+  const codeInput = document.getElementById('code');
+  const redeemBtn = document.getElementById('redeemBtn');
+  const boostNote = document.getElementById('boostNote');
+  const tradeCard = document.getElementById('tradeCard');
+  const speed = document.getElementById('speed');
+  const speedLabel = document.getElementById('speedLabel');
+  const tradeBtn = document.getElementById('tradeBtn');
+  const tradeNote = document.getElementById('tradeNote');
+
+  let boost = { active: false, level: 0, speedPref: 0, gapMs: 0, daysLeft: 0, maxDays: 0 };
+
+  function paintBoost(b) {
+    boost = b;
+    if (!b.active) {
+      boostState.textContent = 'No boost active. Boost the Discord server and you get a code — it lets you skip the queue.';
+      redeemRow.style.display = 'flex';
+      tradeCard.style.display = 'none';
+      return;
+    }
+    const span = b.daysLeft === -1
+      ? 'never expires'
+      : b.daysLeft + ' of ' + b.maxDays + ' days left';
+    boostState.innerHTML = '<span class="badge">Level ' + b.level + '</span> ' +
+      span + ' · ' + Math.round(b.gapMs / 1000) + 's between messages';
+    redeemRow.style.display = 'none';
+    tradeCard.style.display = 'block';
+    speed.value = Math.round(b.speedPref * 100);
+    paintSpeed();
+  }
+
+  function paintSpeed() {
+    const t = Number(speed.value) / 100;
+    const L = boost.level || 1;
+    // Every level starts at 10s; the level decides the days, the priority and
+    // how low the trade can push the wait.
+    const table = {
+      1: { days: 30, slow: 10, fast: 5 },
+      2: { days: 60, slow: 10, fast: 3 },
+      3: { days: 90, slow: 10, fast: 2 },
+    }[L] || { days: 30, slow: 10, fast: 5 };
+    const gap = Math.round(table.slow + (table.fast - table.slow) * t);
+    // maxDays is -1 for a code that never expires: the slider then only moves
+    // the gap, because half of infinity is still infinity.
+    const full = boost.maxDays === -1 ? -1 : (boost.maxDays || table.days);
+    if (full === -1) {
+      speedLabel.textContent = 'never expires, ' + gap + 's between messages';
+    } else {
+      const days = Math.max(1, Math.round(full * (1 - 0.5 * t)));
+      speedLabel.textContent = days + ' day' + (days === 1 ? '' : 's') + ', ' + gap + 's between messages';
+    }
+  }
+
+  async function loadBoost() {
+    try {
+      const r = await fetch('/api/ai?action=boost', { cache: 'no-store' });
+      if (r.ok) paintBoost(await r.json());
+    } catch { /* offline; leave defaults */ }
+  }
+
+  async function postBoost(body) {
+    const r = await fetch('/api/ai?action=boost', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
+  }
+
+  redeemBtn.addEventListener('click', async () => {
+    const code = codeInput.value.trim();
+    if (!code) return;
+    redeemBtn.disabled = true;
+    const { ok, data } = await postBoost({ code, speedPref: Number(speed.value) / 100 });
+    redeemBtn.disabled = false;
+    if (ok) {
+      const how = data.daysLeft === -1 ? 'never expires' : 'active for ' + data.daysLeft + ' days';
+      setNote(boostNote, 'ok', 'Level ' + data.level + ' boost ' + how + '.');
+      codeInput.value = '';
+      paintBoost({ ...data, active: true, speedPref: data.speedPref });
+    } else {
+      setNote(boostNote, 'err', data.error || 'That did not work.');
+    }
+  });
+
+  speed.addEventListener('input', paintSpeed);
+
+  tradeBtn.addEventListener('click', async () => {
+    if (!boost.active) return;
+    const t = Number(speed.value) / 100;
+    if (Math.abs(t - boost.speedPref) < 0.001) {
+      setNote(tradeNote, 'err', 'That is already your setting.');
+      return;
+    }
+    if (!confirm('Trading spends days and cannot be undone. Continue?')) return;
+    tradeBtn.disabled = true;
+    const { ok, data } = await postBoost({ action: 'trade', speedPref: t, confirm: true });
+    tradeBtn.disabled = false;
+    if (ok) {
+      const how = data.daysLeft === -1 ? 'never expires' : data.daysLeft + ' days left';
+      setNote(tradeNote, 'ok', 'Now ' + how + ' at ' + Math.round(data.gapMs / 1000) + 's between messages.');
+      paintBoost({ ...data, active: true });
+    } else {
+      setNote(tradeNote, 'err', data.error || 'That did not work.');
+    }
+  });
+
+  // ---------------------------------------------------------------- files
+  // The bytes go browser -> /api/ai-upload -> Supabase. They never touch the
+  // server's disk; it only pulls them into memory for the length of one
+  // generation, then drops them.
+  const fileInput = document.getElementById('fileInput');
+  const attachBtn = document.getElementById('attachBtn');
+  const strip = document.getElementById('attachStrip');
+  const clearBtn = document.getElementById('clearBtn');
+
+  const MAX_FILES = 3;
+  const MAX_BYTES = 3 * 1024 * 1024;
+  let pending = [];
+
+  function paintStrip() {
+    strip.classList.toggle('on', pending.length > 0);
+    strip.replaceChildren();
+    pending.forEach((f, i) => {
+      const box = el('div', 'thumb');
+      box.title = f.scaled ? f.name + ' — scaled down for upload' : f.name;
+      const img = document.createElement('img');
+      img.src = f.src;
+      img.alt = f.name;
+      box.appendChild(img);
+      if (f.uploading) box.appendChild(el('div', 'spin', '…'));
+      const rm = el('button', 'rm', '×');
+      rm.type = 'button';
+      rm.onclick = () => {
+        pending.splice(i, 1);
+        paintStrip();
+      };
+      box.appendChild(rm);
+      strip.appendChild(box);
+    });
+  }
+
+  const toDataUrl = (file) =>
+    new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(String(r.result));
+      r.onerror = reject;
+      r.readAsDataURL(file);
+    });
+
+  const loadImage = (src) =>
+    new Promise((resolve, reject) => {
+      const i = new Image();
+      i.onload = () => resolve(i);
+      i.onerror = reject;
+      i.src = src;
+    });
+
+  // A 12 MP phone photo is ~4 MB and millions of useless pixels to a 4B model
+  // running at a few tokens a second. Shrinking it to 1024px and re-encoding
+  // usually lands around 150-250 KB: faster to upload, far fewer prompt tokens
+  // for the model, and visually indistinguishable to it.
+  const MAX_EDGE = 1024;
+  const JPEG_QUALITY = 0.85;
+  const SKIP_BELOW = 300 * 1024; // already small enough; keep the original bytes
+
+  async function prepareImage(file) {
+    const original = await toDataUrl(file);
+    const originalBytes = Math.round(((original.length - 23) * 3) / 4);
+
+    // Small files stay untouched — keeps screenshots crisp and GIFs intact.
+    if (file.size <= SKIP_BELOW) {
+      return { dataUrl: original, bytes: originalBytes, scaled: false };
+    }
+
+    const img = await loadImage(original);
+    const longest = Math.max(img.width, img.height) || 1;
+    const scale = Math.min(1, MAX_EDGE / longest);
+    if (scale >= 1 && originalBytes <= 700 * 1024) {
+      return { dataUrl: original, bytes: originalBytes, scaled: false };
+    }
+
+    const w = Math.max(1, Math.round(img.width * scale));
+    const h = Math.max(1, Math.round(img.height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+
+    const shrunk = canvas.toDataURL('image/jpeg', JPEG_QUALITY);
+    const shrunkBytes = Math.round(((shrunk.length - 23) * 3) / 4);
+    if (shrunkBytes >= originalBytes) {
+      return { dataUrl: original, bytes: originalBytes, scaled: false };
+    }
+    return { dataUrl: shrunk, bytes: shrunkBytes, scaled: true };
+  }
+
+  attachBtn.addEventListener('click', () => fileInput.click());
+
+  fileInput.addEventListener('change', async () => {
+    const chosen = [...fileInput.files];
+    fileInput.value = '';
+    for (const file of chosen) {
+      if (pending.length >= MAX_FILES) {
+        alert('Up to ' + MAX_FILES + ' images per message.');
+        break;
+      }
+      if (!file.type.startsWith('image/')) {
+        alert('Images only for now — the local model reads pictures, not documents.');
+        continue;
+      }
+      if (file.size > 25 * 1024 * 1024) {
+        alert(file.name + ' is over 25 MB — too large to even read here.');
+        continue;
+      }
+
+      // Downscale first. If canvas is unavailable or the image is corrupt we
+      // fall back to the untouched bytes instead of dropping the file.
+      let prepared;
+      try {
+        prepared = await prepareImage(file);
+      } catch {
+        try {
+          const fallback = await toDataUrl(file);
+          prepared = {
+            dataUrl: fallback,
+            bytes: Math.round(((fallback.length - 23) * 3) / 4),
+            scaled: false,
+          };
+        } catch {
+          alert(file.name + ' could not be read.');
+          continue;
+        }
+      }
+
+      if (prepared.bytes > MAX_BYTES) {
+        alert(
+          file.name + ' is still ' + (prepared.bytes / 1048576).toFixed(1) +
+          ' MB after scaling. Try a smaller image.'
+        );
+        continue;
+      }
+
+      const src = prepared.dataUrl;
+      const entry = { id: null, src, name: file.name, uploading: true, scaled: prepared.scaled };
+      pending.push(entry);
+      paintStrip();
+
+      try {
+        const r = await fetch('/api/ai-upload', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ name: file.name, dataUrl: src }),
+        });
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(data.error || 'Upload failed');
+        entry.id = data.id;
+      } catch (err) {
+        pending = pending.filter((p) => p !== entry);
+        alert((err && err.message) || 'Upload failed — the file was not attached.');
+      } finally {
+        entry.uploading = false;
+        paintStrip();
+      }
+    }
+  });
+
+  clearBtn.addEventListener('click', async () => {
+    const chat = activeChat();
+    if (!chat) return;
+    if (!confirm('Clear this chat and the files you uploaded in it?')) return;
+    await deleteChatFiles(chat);
+    chat.messages = [];
+    chat.updatedAt = Date.now();
+    pending = [];
+    paintStrip();
+    saveChats();
+    paintChats();
+    renderLog(chat);
+  });
+
+  // ---------------------------------------------------------------- settings UI
+  const settingsModal = document.getElementById('settingsModal');
+  const settingsBtn = document.getElementById('settingsBtn');
+  const settingsSave = document.getElementById('settingsSave');
+  const settingsCancel = document.getElementById('settingsCancel');
+  const setName = document.getElementById('setName');
+  const setLang = document.getElementById('setLang');
+
+  function openSettings() {
+    setName.value = settings.name;
+    setLang.value = settings.lang;
+    if (typeof settingsModal.showModal === 'function') settingsModal.showModal();
+    else settingsModal.setAttribute('open', '');
+    setTimeout(() => setName.focus(), 40);
+  }
+  function closeSettings() {
+    if (typeof settingsModal.close === 'function') settingsModal.close();
+    else settingsModal.removeAttribute('open');
+  }
+
+  settingsBtn.addEventListener('click', openSettings);
+  settingsCancel.addEventListener('click', closeSettings);
+  settingsSave.addEventListener('click', () => {
+    settings.name = setName.value.replace(/\s+/g, ' ').trim().slice(0, 40);
+    settings.lang = setLang.value;
+    saveSettings();
+    closeSettings();
+    // The greeting is the first place the name shows up.
+    const chat = activeChat();
+    if (chat && !chat.messages.length) renderLog(chat);
+  });
+  settingsModal.addEventListener('click', (e) => {
+    const r = settingsModal.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeSettings();
+  });
+
+  // ---------------------------------------------------------------- boost panel
+  document.getElementById('asideHide').addEventListener('click', () => {
+    document.body.classList.add('aside-closed');
+  });
+  document.getElementById('asideShow').addEventListener('click', () => {
+    document.body.classList.remove('aside-closed');
+  });
+
+  // ---------------------------------------------------------------- boot
+  loadSettings();
+  loadChats();
+  paintChats();
+  renderLog(activeChat());
+
+  // The scrim covers the icon while the drawer is open, so a real click closes
+  // it; this toggle only matters for keyboard activation on the focused button.
+  chatsBtn.addEventListener('click', () => {
+    if (drawer.classList.contains('open')) closeDrawer();
+    else openDrawer();
+  });
+  drawerClose.addEventListener('click', closeDrawer);
+  scrim.addEventListener('click', closeDrawer);
+  newChatBtn.addEventListener('click', () => newChat());
+  tempChatBtn.addEventListener('click', () => newChat({ temp: true }));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && drawer.classList.contains('open')) closeDrawer();
+  });
+
+  // Chat list open by default where there is room for it, the way a chat app
+  // greets you. Narrow screens start with it closed (it would cover the chat).
+  const wide = () => window.matchMedia('(min-width: 1000px)').matches;
+  if (wide()) openDrawer();
+  window.addEventListener('resize', () => {
+    if (!wide() && drawer.classList.contains('open')) closeDrawer();
+  });
+
+  poll();
+  loadBoost();
+  setInterval(poll, 7000);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+# Never uploaded to Vercel. The gateway only ever runs on the Pi, and the
+# boost-code generator must not be reachable as a public endpoint.
+gateway/
+scripts/
+
+# Anything that could contain live codes or boost assignments.
+*.codes.txt
+boost-codes*.txt
