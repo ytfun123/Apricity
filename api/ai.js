@@ -214,8 +214,10 @@ export default async function handler(req, res) {
   if (action === 'status' && req.method === 'GET') {
     const upstream = await fetch(`${base}/status`, { cache: 'no-store' }).catch(() => null);
     // Every visitor polls this, so let the edge absorb almost all of it: the
-    // function runs once per few seconds per region, not once per visitor.
-    res.setHeader('Cache-Control', 'public, s-maxage=4, stale-while-revalidate=20');
+    // function runs once per couple of seconds per region, not once per visitor.
+    // Keep the stale window short: after the Pi comes back, the page should say
+    // so within a few seconds instead of up to half a minute later.
+    res.setHeader('Cache-Control', 'public, s-maxage=2, stale-while-revalidate=4');
     if (!upstream) {
       return res.status(200).json({ state: 'offline', activeUsers: 0, queued: 0, etaSeconds: 0 });
     }

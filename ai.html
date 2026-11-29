@@ -1888,7 +1888,10 @@
 
   poll();
   loadBoost();
-  setInterval(poll, 7000);
+  setInterval(poll, 4000);
+  // Coming back to the tab is exactly when a stale "offline" is most annoying.
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+  window.addEventListener('focus', poll);
 })();
 </script>
 </body>
