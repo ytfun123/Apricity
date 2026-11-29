@@ -1,4 +1,4 @@
-const CACHE = 'apricity-v3';
+const CACHE = 'apricity-v4';
 const PRECACHE = [
   '/',
   '/index.html',
@@ -32,6 +32,31 @@ self.addEventListener('fetch', e => {
   if (e.request.mode === 'navigate') {
     e.respondWith(
       fetch(e.request).catch(() => caches.match('/index.html'))
+    );
+    return;
+  }
+
+  // Live state must never touch the cache. A cached "idle" from a queue status
+  // poll would outlive the model itself, and the page would keep saying the AI
+  // is free long after the Pi was switched off.
+  if (sameOrigin && url.pathname.startsWith('/api/')) {
+    e.respondWith(fetch(e.request));
+    return;
+  }
+
+  // The chat page ships with a deploy too: network first, cache only offline,
+  // so a visiting browser never keeps an old build of it.
+  if (sameOrigin && url.pathname === '/ai.html') {
+    e.respondWith(
+      fetch(e.request)
+        .then(res => {
+          if (res && res.status === 200 && res.type === 'basic') {
+            const clone = res.clone();
+            caches.open(CACHE).then(c => c.put(e.request, clone));
+          }
+          return res;
+        })
+        .catch(() => caches.match(e.request))
     );
     return;
   }
