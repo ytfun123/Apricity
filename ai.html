@@ -1850,9 +1850,9 @@
 
   attachBtn.addEventListener('click', () => fileInput.click());
 
-  fileInput.addEventListener('change', async () => {
-    const chosen = [...fileInput.files];
-    fileInput.value = '';
+  // One path for every way a picture can arrive: the + button, a chosen file,
+  // or a screenshot pasted with Ctrl+V.
+  async function addFiles(chosen) {
     for (const file of chosen) {
       if (pending.length >= MAX_FILES) {
         alert('Up to ' + MAX_FILES + ' images per message.');
@@ -1916,6 +1916,25 @@
         paintStrip();
       }
     }
+  }
+
+  fileInput.addEventListener('change', () => {
+    const chosen = [...fileInput.files];
+    fileInput.value = '';
+    addFiles(chosen);
+  });
+
+  // Ctrl+V a screenshot. The textarea only takes text, so without this the
+  // clipboard image is dropped on the floor; a plain-text paste is left alone.
+  document.addEventListener('paste', (e) => {
+    const items = [...(e.clipboardData?.items || [])];
+    const files = items
+      .filter((it) => it.kind === 'file' && String(it.type).startsWith('image/'))
+      .map((it) => it.getAsFile())
+      .filter(Boolean);
+    if (!files.length) return;
+    e.preventDefault();
+    addFiles(files);
   });
 
   clearBtn.addEventListener('click', async () => {
