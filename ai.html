@@ -418,6 +418,34 @@
     line-height: 1;
     font-weight: 400;
   }
+  .attach-wrap { position: relative; display: flex; }
+  /* The little menu under + : pick a file, or open the camera on a phone. */
+  .attach-menu {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 0;
+    z-index: 6;
+    min-width: 176px;
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, .16);
+  }
+  .attach-menu[hidden] { display: none; }
+  .attach-menu button {
+    background: transparent;
+    border: 0;
+    color: var(--text);
+    text-align: left;
+    padding: 9px 12px;
+    border-radius: 10px;
+    font-weight: 500;
+  }
+  .attach-menu button:hover:not(:disabled) { background: var(--panel-2); filter: none; }
   textarea {
     flex: 1;
     resize: none;
@@ -803,7 +831,15 @@
     <div id="gateNote"></div>
     <form id="form">
       <input type="file" id="fileInput" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
-      <button class="ghost attach" id="attachBtn" type="button" title="Attach an image">+</button>
+      <div class="attach-wrap">
+        <button class="ghost attach" id="attachBtn" type="button" title="Add a picture"
+          aria-haspopup="menu" aria-expanded="false" aria-controls="attachMenu">+</button>
+        <div class="attach-menu" id="attachMenu" role="menu" hidden>
+          <button type="button" role="menuitem" id="pickUpload">Upload a file</button>
+          <button type="button" role="menuitem" id="pickCamera">Use camera</button>
+        </div>
+      </div>
+      <input type="file" id="cameraInput" accept="image/*" capture="environment" hidden>
       <textarea id="input" rows="1" placeholder="Ask something… (Enter to send, Shift+Enter for a new line)"></textarea>
       <button id="stop" class="ghost" type="button" hidden>Stop</button>
       <button id="send" type="submit">Send</button>
@@ -1777,10 +1813,12 @@
     pending.forEach((f, i) => {
       const box = el('div', 'thumb');
       box.title = f.scaled ? f.name + ' — scaled down for upload' : f.name;
-      const img = document.createElement('img');
-      img.src = f.src;
-      img.alt = f.name;
-      box.appendChild(img);
+      if (f.src) {
+        const img = document.createElement('img');
+        img.src = f.src;
+        img.alt = f.name;
+        box.appendChild(img);
+      }
       if (f.uploading) box.appendChild(el('div', 'spin', '…'));
       const rm = el('button', 'rm', '×');
       rm.type = 'button';
@@ -1848,7 +1886,38 @@
     return { dataUrl: shrunk, bytes: shrunkBytes, scaled: true };
   }
 
-  attachBtn.addEventListener('click', () => fileInput.click());
+  // "+" opens a small menu instead of jumping straight to a file picker, so a
+  // phone can offer the camera as well. Capture is ignored on desktop, where
+  // "Use camera" simply opens the normal picker.
+  const attachMenu = document.getElementById('attachMenu');
+  const pickUpload = document.getElementById('pickUpload');
+  const pickCamera = document.getElementById('pickCamera');
+  const cameraInput = document.getElementById('cameraInput');
+
+  function closeAttachMenu() {
+    attachMenu.hidden = true;
+    attachBtn.setAttribute('aria-expanded', 'false');
+  }
+
+  attachBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const opening = attachMenu.hidden;
+    attachMenu.hidden = !opening;
+    attachBtn.setAttribute('aria-expanded', opening ? 'true' : 'false');
+  });
+  pickUpload.addEventListener('click', () => { closeAttachMenu(); fileInput.click(); });
+  pickCamera.addEventListener('click', () => { closeAttachMenu(); cameraInput.click(); });
+  cameraInput.addEventListener('change', () => {
+    const chosen = [...cameraInput.files];
+    cameraInput.value = '';
+    if (chosen.length) addFiles(chosen);
+  });
+  document.addEventListener('click', (e) => {
+    if (!attachMenu.hidden && !attachMenu.contains(e.target)) closeAttachMenu();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeAttachMenu();
+  });
 
   // One path for every way a picture can arrive: the + button, a chosen file,
   // or a screenshot pasted with Ctrl+V.
@@ -1924,17 +1993,57 @@
     addFiles(chosen);
   });
 
-  // Ctrl+V a screenshot. The textarea only takes text, so without this the
-  // clipboard image is dropped on the floor; a plain-text paste is left alone.
+  // A picture link copied from a web page. It is never loaded straight into the
+  // page: /api/ai-image checks the address, refuses private hosts and non-image
+  // types, caps the size, and only then hands the bytes back.
+  const IMAGE_URL = /^https?:\/\/[^\s]+?\.(png|jpe?g|webp|gif)(?:[?#][^\s]*)?$/i;
+
+  async function attachFromUrl(url) {
+    if (pending.length >= MAX_FILES) {
+      alert('Up to ' + MAX_FILES + ' images per message.');
+      return;
+    }
+    const entry = { id: null, src: '', name: 'web image', uploading: true, scaled: false };
+    pending.push(entry);
+    paintStrip();
+    try {
+      const r = await fetch('/api/ai-image?url=' + encodeURIComponent(url));
+      if (!r.ok) {
+        const data = await r.json().catch(() => ({}));
+        throw new Error(data.error || 'That image could not be fetched.');
+      }
+      const blob = await r.blob();
+      if (!String(blob.type).startsWith('image/')) throw new Error('That link is not an image.');
+      pending = pending.filter((p) => p !== entry);
+      paintStrip();
+      const base = (url.split(/[?#]/)[0].split('/').pop() || 'web-image').slice(0, 60);
+      // Same upload path as a chosen file, so the model receives it identically.
+      await addFiles([new File([blob], base, { type: blob.type })]);
+    } catch (err) {
+      pending = pending.filter((p) => p !== entry);
+      paintStrip();
+      alert((err && err.message) || 'That image could not be fetched.');
+    }
+  }
+
+  // Ctrl+V a screenshot, or a link to a picture. The textarea only takes text,
+  // so without this both are dropped on the floor; plain text is left alone.
   document.addEventListener('paste', (e) => {
     const items = [...(e.clipboardData?.items || [])];
     const files = items
       .filter((it) => it.kind === 'file' && String(it.type).startsWith('image/'))
       .map((it) => it.getAsFile())
       .filter(Boolean);
-    if (!files.length) return;
-    e.preventDefault();
-    addFiles(files);
+    if (files.length) {
+      e.preventDefault();
+      addFiles(files);
+      return;
+    }
+    const text = String(e.clipboardData?.getData('text/plain') || '').trim();
+    if (IMAGE_URL.test(text)) {
+      e.preventDefault();
+      attachFromUrl(text);
+    }
   });
 
   clearBtn.addEventListener('click', async () => {
