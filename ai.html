@@ -712,6 +712,9 @@
   .drawer-foot { margin: 0; color: var(--muted); }
 
   /* ---------- Copy / download under each answer ---------- */
+  /* A picture the answer brought back from the web. */
+  .webimg { margin: 10px 0 0; }
+  .webimg img { display: block; max-width: 100%; height: auto; border-radius: 12px; }
   .msg-actions { display: flex; gap: 6px; margin-top: 6px; opacity: 0; transition: opacity .12s; }
   .msg:hover .msg-actions, .msg-actions:focus-within { opacity: 1; }
   @media (hover: none) { .msg-actions { opacity: 1; } }
@@ -1110,6 +1113,10 @@
   // of putting it on its own line. Same signature, just not alone — without
   // this the raw "[[file: md name]]" ended up visible in the bubble.
   const SIGNATURE_ANY = /[ \t]*\[\[[ \t]*file[ \t]*:[ \t]*([a-z0-9]{1,10})[ \t]+([^\]\n]{1,60}?)[ \t]*\]\][ \t]*/i;
+  // A picture the gateway found for "show me ...". It is only ever a link; the
+  // image itself is loaded through /api/ai-image, so the same address checks
+  // apply as for a pasted link.
+  const IMG_TAG = /\[\[[ \t]*img[ \t]*:[ \t]*(https:\/\/[^\]\s]+)[ \t]*\]\]/gi;
   const FENCE_LANG = /```([a-z0-9+#-]{1,12})?\s*\n/i;
   const FENCE_MAP = {
     js: 'js', javascript: 'js', ts: 'ts', typescript: 'ts', python: 'py', py: 'py',
@@ -1195,6 +1202,51 @@
     wrap.appendChild(box);
   }
 
+  // Turns a reply into text plus, when it asked for one, a real picture.
+  function paintAnswer(bubble, raw) {
+    const text = stripSignature(raw);
+    IMG_TAG.lastIndex = 0;
+    const parts = [];
+    let at = 0;
+    let m;
+    while ((m = IMG_TAG.exec(text)) !== null) {
+      const before = text.slice(at, m.index).trim();
+      if (before) parts.push({ text: before });
+      parts.push({ img: m[1] });
+      at = m.index + m[0].length;
+    }
+    const after = text.slice(at).trim();
+    if (after) parts.push({ text: after });
+
+    if (!parts.length) {
+      bubble.textContent = text;
+      return;
+    }
+    bubble.replaceChildren(
+      ...parts.map((p) => {
+        if (p.text) {
+          const d = document.createElement('div');
+          d.textContent = p.text;
+          return d;
+        }
+        const fig = document.createElement('figure');
+        fig.className = 'webimg';
+        const img = document.createElement('img');
+        img.loading = 'lazy';
+        img.referrerPolicy = 'no-referrer';
+        img.alt = 'Picture from the web';
+        img.src = '/api/ai-image?url=' + encodeURIComponent(p.img);
+        img.addEventListener('error', () => {
+          const note = document.createElement('div');
+          note.textContent = 'That picture could not be loaded.';
+          fig.replaceWith(note);
+        });
+        fig.appendChild(img);
+        return fig;
+      })
+    );
+  }
+
   function renderLog(chat) {
     log.replaceChildren();
     stickBottom = true;
@@ -1210,8 +1262,11 @@
         const raw = String(m.content);
         // The signature stays in storage and goes to the download button, but
         // it is never shown in the bubble.
-        const bubble = addBubble(mine ? 'You' : 'Apricity', mine ? raw : stripSignature(raw), mine);
-        if (!mine) addActions(bubble, raw);
+        const bubble = addBubble(mine ? 'You' : 'Apricity', mine ? raw : '', mine);
+        if (!mine) {
+          paintAnswer(bubble, raw);
+          addActions(bubble, raw);
+        }
       });
     }
     log.scrollTop = log.scrollHeight;
@@ -1581,7 +1636,9 @@
             bubble.classList.add('caret');
           } else if (event === 'delta') {
             answer += data.t || '';
-            bubble.textContent = answer;
+            // The picture tag waits for the end; until then it would just look
+            // like broken text in the middle of the answer.
+            bubble.textContent = answer.replace(IMG_TAG, '').replace(/\n{3,}/g, '\n\n').trimEnd();
             follow();
           } else if (event === 'error') {
             bubble.classList.remove('caret');
@@ -1599,7 +1656,7 @@
       bubble.classList.remove('caret');
       if (answer.trim()) {
         // Stored with the signature, shown and acknowledged without it.
-        bubble.textContent = stripSignature(answer);
+        paintAnswer(bubble, answer);
         chat.messages.push({ role: 'assistant', content: answer });
         chat.updatedAt = Date.now();
         autoTitle(chat);
@@ -1616,7 +1673,7 @@
         // the reader asked for, just shorter than it would have been.
         const partial = answer.trim();
         if (partial) {
-          bubble.textContent = stripSignature(partial);
+          paintAnswer(bubble, partial);
           chat.messages.push({ role: 'assistant', content: partial });
           chat.updatedAt = Date.now();
           saveChats();
