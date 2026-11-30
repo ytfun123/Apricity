@@ -248,6 +248,17 @@ export default async function handler(req, res) {
     });
   }
 
+  // Cut this person's answer short: the gateway aborts the model's stream and
+  // lets the next visitor in line go. The page also drops its own connection,
+  // so this only has to be best effort.
+  if (action === 'stop' && req.method === 'POST') {
+    return forwardJson(res, `${base}/stop`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-apricity-uid': id.identity },
+      body: '{}',
+    });
+  }
+
   if (action === 'chat') {
     if (req.method !== 'POST') {
       res.setHeader('Allow', 'POST');

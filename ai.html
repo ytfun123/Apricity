@@ -285,9 +285,41 @@
     flex: 1;
     overflow-y: auto;
     padding: 22px 20px 8px;
-    scroll-behavior: smooth;
+    /* Deliberately NOT smooth: a token arrives every few hundred ms, and an
+       animated scroll restarted that often never settles. The jump button below
+       asks for smooth explicitly, so "fly to the newest message" still animates. */
+    scroll-behavior: auto;
     min-height: 0;
   }
+  /* Holds the log so the jump-to-newest button can float over its bottom edge
+     without being part of the scrolling content. */
+  .log-wrap {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .jump {
+    position: absolute;
+    right: 18px;
+    bottom: 14px;
+    z-index: 4;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--line);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, .14);
+    font-size: 18px;
+    line-height: 1;
+  }
+  .jump[hidden] { display: none; }
+  .jump:hover:not(:disabled) { filter: none; border-color: var(--accent); color: var(--accent); }
   .msg { margin-bottom: 18px; max-width: 720px; }
   .who { font-size: 11.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin-bottom: 5px; }
   .bubble {
@@ -757,11 +789,14 @@
 
 <main>
   <section style="display:flex;flex-direction:column;min-height:0;">
-    <div id="log">
-      <div class="msg">
-        <div class="who">Apricity</div>
-        <div class="bubble">Heads up: we're running a single agent, so replies can be slow when it's busy. Thanks for waiting — your message is in the queue.</div>
+    <div class="log-wrap">
+      <div id="log">
+        <div class="msg">
+          <div class="who">Apricity</div>
+          <div class="bubble">Heads up: we're running a single agent, so replies can be slow when it's busy. Thanks for waiting — your message is in the queue.</div>
+        </div>
       </div>
+      <button class="jump" id="jumpBtn" type="button" aria-label="Jump to the newest message" title="Newest message" hidden>↓</button>
     </div>
     <div id="queued"></div>
     <div id="attachStrip"></div>
@@ -770,6 +805,7 @@
       <input type="file" id="fileInput" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
       <button class="ghost attach" id="attachBtn" type="button" title="Attach an image">+</button>
       <textarea id="input" rows="1" placeholder="Ask something… (Enter to send, Shift+Enter for a new line)"></textarea>
+      <button id="stop" class="ghost" type="button" hidden>Stop</button>
       <button id="send" type="submit">Send</button>
     </form>
   </section>
@@ -881,6 +917,8 @@
   const form = document.getElementById('form');
   const input = document.getElementById('input');
   const sendBtn = document.getElementById('send');
+  const stopBtn = document.getElementById('stop');
+  const jumpBtn = document.getElementById('jumpBtn');
   const queuedBox = document.getElementById('queued');
   const gateNote = document.getElementById('gateNote');
 
@@ -930,12 +968,38 @@
   const state = { chats: [], active: null };
   let tempChat = null; // memory only: gone when you switch chats or reload
   let busy = false;
+  let chatAbort = null;
+  let stopRequested = false;
 
   // Send gate. normalGapMs is what the gateway charges a normal visitor after a
   // reply; a booster's own gap arrives with the done event instead.
   let normalGapMs = 30_000;
   let cooldownUntil = 0;
   let cdTimer = null;
+
+  // Streaming follows itself only while the reader is already at the bottom.
+  // Scroll up to re-read something and the newest tokens no longer drag the
+  // page down; the jump button offers the way back.
+  let stickBottom = true;
+  function atBottom() {
+    return log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+  }
+  function paintJump() {
+    jumpBtn.hidden = atBottom();
+  }
+  function follow() {
+    if (stickBottom) log.scrollTop = log.scrollHeight;
+    paintJump();
+  }
+  log.addEventListener('scroll', () => {
+    stickBottom = atBottom();
+    paintJump();
+  }, { passive: true });
+  jumpBtn.addEventListener('click', () => {
+    stickBottom = true;
+    log.scrollTo({ top: log.scrollHeight, behavior: 'smooth' });
+    paintJump();
+  });
 
   const scrim = document.getElementById('scrim');
   const drawer = document.getElementById('drawer');
@@ -1006,6 +1070,10 @@
     conf: 'text/plain', log: 'text/plain', svg: 'image/svg+xml',
   };
   const SIGNATURE = /^[ \t]*\[\[[ \t]*file[ \t]*:[ \t]*([a-z0-9]{1,10})[ \t]+([^\]\n]{1,60}?)[ \t]*\]\][ \t]*$/im;
+  // The model sometimes glues the tag to the end of the last sentence instead
+  // of putting it on its own line. Same signature, just not alone — without
+  // this the raw "[[file: md name]]" ended up visible in the bubble.
+  const SIGNATURE_ANY = /[ \t]*\[\[[ \t]*file[ \t]*:[ \t]*([a-z0-9]{1,10})[ \t]+([^\]\n]{1,60}?)[ \t]*\]\][ \t]*/i;
   const FENCE_LANG = /```([a-z0-9+#-]{1,12})?\s*\n/i;
   const FENCE_MAP = {
     js: 'js', javascript: 'js', ts: 'ts', typescript: 'ts', python: 'py', py: 'py',
@@ -1015,12 +1083,16 @@
   };
 
   function stripSignature(text) {
-    return String(text ?? '').replace(SIGNATURE, '').replace(/\n{3,}/g, '\n\n').trim();
+    return String(text ?? '')
+      .replace(SIGNATURE_ANY, '')
+      .replace(/[ \t]+\n/g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
   }
 
   function fileFor(text) {
     const raw = String(text ?? '');
-    const sig = raw.match(SIGNATURE);
+    const sig = raw.match(SIGNATURE) || raw.match(SIGNATURE_ANY);
     if (sig) return { body: stripSignature(raw), ext: sig[1].toLowerCase(), name: sig[2].trim() };
     const lang = (raw.match(FENCE_LANG) || [])[1];
     const ext = lang ? FENCE_MAP[lang.toLowerCase()] : null;
@@ -1089,6 +1161,7 @@
 
   function renderLog(chat) {
     log.replaceChildren();
+    stickBottom = true;
     if (!chat) return;
     if (chat === tempChat) {
       addBubble('Apricity', 'Temporary chat: nothing here is saved, and it disappears when you switch chats.');
@@ -1106,6 +1179,7 @@
       });
     }
     log.scrollTop = log.scrollHeight;
+    paintJump();
   }
 
   // ---------------------------------------------------------------- drawer
@@ -1277,7 +1351,13 @@
     const bubble = el('div', 'bubble', text || '');
     wrap.appendChild(bubble);
     log.appendChild(wrap);
-    log.scrollTop = log.scrollHeight;
+    // Your own message always brings the view down. The assistant's does not
+    // yank a reader who has scrolled up to read something.
+    if (mine) {
+      stickBottom = true;
+      log.scrollTop = log.scrollHeight;
+    }
+    paintJump();
     return bubble;
   }
 
@@ -1321,6 +1401,10 @@
   function refreshSendState() {
     const left = Math.max(0, cooldownUntil - Date.now());
     sendBtn.disabled = busy || left > 0;
+    // While an answer is being written, Send turns into Stop — the way every
+    // other chat does it — and comes back when the answer ends.
+    sendBtn.hidden = busy;
+    stopBtn.hidden = !busy;
     const note = !busy && left > 0
       ? 'You can send again in ' + Math.ceil(left / 1000) + 's.'
       : '';
@@ -1340,6 +1424,17 @@
     cdTimer = setInterval(tick, 1000);
     tick();
   }
+
+  // Stopping cuts the request the page is reading, and tells the gateway too:
+  // the Pi should free itself for the next person in line instead of finishing
+  // an answer nobody is waiting for.
+  stopBtn.addEventListener('click', () => {
+    if (!busy) return;
+    stopRequested = true;
+    stopBtn.disabled = true;
+    try { chatAbort?.abort(); } catch { /* already gone */ }
+    fetch('/api/ai?action=stop', { method: 'POST' }).catch(() => {});
+  });
 
   // ---------------------------------------------------------------- chat
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -1378,11 +1473,17 @@
     const bubble = addBubble('Apricity', '');
     bubble.classList.add('caret');
 
+    stopRequested = false;
+    stopBtn.disabled = false;
+    chatAbort = new AbortController();
+    let answer = '';
+
     try {
       const res = await fetch('/api/ai?action=chat', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ messages: chat.messages.slice(-8), files: attachments, profile: profile() }),
+        signal: chatAbort.signal,
       });
 
       if (!res.ok) {
@@ -1414,7 +1515,6 @@
       const dec = new TextDecoder();
       let buf = '';
       let event = '';
-      let answer = '';
 
       while (true) {
         const { value, done } = await reader.read();
@@ -1446,7 +1546,7 @@
           } else if (event === 'delta') {
             answer += data.t || '';
             bubble.textContent = answer;
-            log.scrollTop = log.scrollHeight;
+            follow();
           } else if (event === 'error') {
             bubble.classList.remove('caret');
             bubble.textContent = data.error || 'The stream broke off.';
@@ -1475,8 +1575,26 @@
       }
     } catch (err) {
       bubble.classList.remove('caret');
-      bubble.textContent = 'Could not reach the AI. It may be offline.';
+      if (stopRequested || (err && err.name === 'AbortError')) {
+        // Keep whatever had already arrived: a half answer is still the answer
+        // the reader asked for, just shorter than it would have been.
+        const partial = answer.trim();
+        if (partial) {
+          bubble.textContent = stripSignature(partial);
+          chat.messages.push({ role: 'assistant', content: partial });
+          chat.updatedAt = Date.now();
+          saveChats();
+          paintChats();
+          addActions(bubble, partial);
+        } else {
+          bubble.textContent = 'Stopped.';
+        }
+        follow();
+      } else {
+        bubble.textContent = 'Could not reach the AI. It may be offline.';
+      }
     } finally {
+      chatAbort = null;
       busy = false;
       refreshSendState();
       poll();
