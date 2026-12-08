@@ -48,9 +48,10 @@ after the `unlocker` one:
 }
 ```
 
-If the card still shows the old contents after a deploy, bump the `?v=` on the
-`manifest.json` fetch in that same script (it is `v=8` today) — that string is
-the only cache busting the folder has.
+If the card still sends the old contents after a deploy, bump `APP_VERSION` at
+the top of that script (it is `10` today). Both the `manifest.json` fetch and
+every file URL carry it, so a browser holding a cached `CABRISR.8xp` has to
+fetch the new one.
 
 ## On the calculator after sending
 
