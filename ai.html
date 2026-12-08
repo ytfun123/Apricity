@@ -783,6 +783,30 @@
     outline: none;
   }
   dialog.rules .close-row { gap: 8px; }
+
+  /* ---------- Account card ---------- */
+  /* Same row shape as the boost-code field, but an email and six digits are
+     not upper case, so this one keeps its own look. */
+  #acctEmail, #acctCode {
+    width: auto;
+    flex: 1;
+    min-width: 0;
+    text-transform: none;
+    padding: 9px 13px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    font-size: 13px;
+    outline: none;
+  }
+  #acctEmail:focus, #acctCode:focus { border-color: var(--accent); }
+  #acctCode { letter-spacing: .35em; text-align: center; }
+  /* .row is display:flex, which would otherwise beat the hidden attribute. */
+  #acctCodeRow[hidden] { display: none; }
+  #acctWho { margin: 0 0 6px; font-weight: 600; word-break: break-all; }
+  .warn-line { color: var(--warn); margin: 8px 0 0; }
 </style>
 </head>
 <body>
@@ -814,7 +838,7 @@
   </div>
   <ul id="chatList"></ul>
   <button class="ghost drawer-settings" id="settingsBtn" type="button">⚙ Settings</button>
-  <p class="tiny drawer-foot">Chats are stored in this browser. Deleting one also deletes the images you
+  <p class="tiny drawer-foot" id="drawerFoot">Chats are stored in this browser. Deleting one also deletes the images you
     uploaded in it.</p>
 </div>
 
@@ -852,6 +876,34 @@
   <aside id="boostPanel">
     <button class="ghost aside-toggle" id="asideHide" type="button" aria-label="Hide this panel" title="Hide panel">›</button>
     <div class="aside-inner">
+    <h2>Account</h2>
+    <div class="card" id="accountCard">
+      <div id="acctSignedOut">
+        <p class="tiny">An account saves your chats and your boost to an email, so they come back
+          on any device. There is no password: we mail you six numbers.</p>
+        <div class="row" id="acctEmailRow">
+          <input type="email" id="acctEmail" placeholder="you@example.com" autocomplete="email"
+                 spellcheck="false" maxlength="254">
+          <button class="ghost" id="acctSend" type="button">Send code</button>
+        </div>
+        <div class="row" id="acctCodeRow" hidden>
+          <input type="text" id="acctCode" inputmode="numeric" maxlength="6" placeholder="123456"
+                 autocomplete="one-time-code" spellcheck="false">
+          <button class="ghost" id="acctVerify" type="button">Sign in</button>
+        </div>
+        <div class="note" id="acctNote"></div>
+        <p class="tiny warn-line">Use a personal email. School, college, office and other company
+          addresses often block mail from outside, so the code may never arrive.</p>
+      </div>
+      <div id="acctSignedIn" hidden>
+        <p id="acctWho"></p>
+        <p class="tiny">Your chats and boost are saved to this email. Sign in on another device to
+          get them back.</p>
+        <button class="ghost" id="acctSignOut" type="button" style="width:100%;">Sign out</button>
+        <div class="note" id="acctOutNote"></div>
+      </div>
+    </div>
+
     <h2>The line</h2>
     <div class="card">
       <p id="turnsText">Every message joins the line — first come, first served.</p>
@@ -1060,21 +1112,29 @@
     } catch {
       /* private mode or a full quota: the session still works, nothing persists */
     }
+    // Signed in? The same list also goes to the account, a moment later.
+    queueSync();
+  }
+
+  // One shape for a chat, whether it came from this browser or from an account.
+  function cleanChat(c) {
+    if (!c || typeof c !== 'object') return null;
+    return {
+      id: String(c.id || rid()).slice(0, 40),
+      title: String(c.title || 'Chat').slice(0, 60),
+      messages: Array.isArray(c.messages)
+        ? c.messages.filter((m) => m && typeof m.content === 'string' && m.role).slice(-40)
+        : [],
+      files: Array.isArray(c.files) ? c.files.filter((x) => typeof x === 'string') : [],
+      updatedAt: Number(c.updatedAt) || Date.now(),
+    };
   }
 
   function loadChats() {
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch { saved = null; }
     if (saved && Array.isArray(saved.chats) && saved.chats.length) {
-      state.chats = saved.chats.map((c) => ({
-        id: String(c.id || rid()),
-        title: String(c.title || 'Chat').slice(0, 60),
-        messages: Array.isArray(c.messages)
-          ? c.messages.filter((m) => m && typeof m.content === 'string' && m.role).slice(-40)
-          : [],
-        files: Array.isArray(c.files) ? c.files.filter((x) => typeof x === 'string') : [],
-        updatedAt: Number(c.updatedAt) || Date.now(),
-      }));
+      state.chats = saved.chats.map(cleanChat).filter(Boolean);
       state.active = state.chats.some((c) => c.id === saved.active) ? saved.active : state.chats[0].id;
     } else {
       const first = blankChat();
@@ -1742,6 +1802,153 @@
     if (outside) closeRules();
   });
 
+  // ---------------------------------------------------------------- account
+  // Optional. Without one, everything stays in this browser. With one, the
+  // chats are copied to the server and the boost follows too, because signing
+  // in sets the same gateway uid the account was made with. The email is proved
+  // with six digits, so there is no password to store and none to reset.
+  const acctEmail = document.getElementById('acctEmail');
+  const acctCode = document.getElementById('acctCode');
+  const acctSend = document.getElementById('acctSend');
+  const acctVerify = document.getElementById('acctVerify');
+  const acctNote = document.getElementById('acctNote');
+  const acctCodeRow = document.getElementById('acctCodeRow');
+  const acctSignedOut = document.getElementById('acctSignedOut');
+  const acctSignedIn = document.getElementById('acctSignedIn');
+  const acctWho = document.getElementById('acctWho');
+  const acctSignOut = document.getElementById('acctSignOut');
+  const acctOutNote = document.getElementById('acctOutNote');
+  const drawerFoot = document.getElementById('drawerFoot');
+
+  const account = { email: null, syncTimer: null };
+  const FOOT_LOCAL = 'Chats are stored in this browser. Deleting one also deletes the images you uploaded in it.';
+
+  async function accountApi(action, body) {
+    const init = body
+      ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }
+      : { cache: 'no-store' };
+    const r = await fetch('/api/ai-account?action=' + action, init);
+    return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
+  }
+
+  function paintAccount() {
+    const out = !account.email;
+    acctSignedOut.hidden = !out;
+    acctSignedIn.hidden = out;
+    if (account.email) {
+      acctWho.textContent = 'Signed in as ' + account.email;
+      drawerFoot.textContent = 'Chats are saved to ' + account.email +
+        '. Deleting one also deletes the images you uploaded in it.';
+    } else {
+      drawerFoot.textContent = FOOT_LOCAL;
+    }
+  }
+
+  // The account's chats and this browser's chats are merged by id, so signing in
+  // neither shows an empty list nor throws away a chat made before sign-up.
+  function adoptChats(list) {
+    const byId = new Map();
+    for (const raw of [...(Array.isArray(list) ? list : []), ...state.chats]) {
+      const c = cleanChat(raw);
+      if (c) byId.set(c.id, c);
+    }
+    const merged = [...byId.values()].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 40);
+    if (!merged.length) return;
+    state.chats = merged;
+    if (!state.chats.some((c) => c.id === state.active)) state.active = state.chats[0].id;
+    saveChats();
+    paintChats();
+    renderLog(activeChat());
+  }
+
+  // Every chat change is pushed once the typing stops, not on every keystroke.
+  function queueSync() {
+    if (!account.email) return;
+    clearTimeout(account.syncTimer);
+    account.syncTimer = setTimeout(() => {
+      accountApi('chats', { chats: state.chats })
+        .then(({ ok, data }) => {
+          if (!ok) setNote(acctOutNote, 'err', data.error || 'Your chats are not saved to the account yet.');
+        })
+        .catch(() => { /* offline: the browser copy is still there */ });
+    }, 1500);
+  }
+
+  async function loadAccount() {
+    try {
+      const { ok, data } = await accountApi('me');
+      if (!ok || !data.email) return;
+      account.email = data.email;
+      paintAccount();
+      adoptChats(data.chats);
+    } catch { /* no functions here (a plain static preview), or offline */ }
+  }
+
+  acctSend.addEventListener('click', async () => {
+    const email = acctEmail.value.replace(/\s+/g, '').trim();
+    if (!/^[^@\s]+@[^@\s.]+\.[a-z]{2,}$/i.test(email)) {
+      setNote(acctNote, 'err', 'Type an email first, like you@example.com.');
+      return;
+    }
+    acctSend.disabled = true;
+    const { ok, data } = await accountApi('start', { email }).catch(() => ({ ok: false, data: {} }));
+    acctSend.disabled = false;
+    if (!ok) {
+      setNote(acctNote, 'err', data.error || 'The code could not be sent. Try again in a minute.');
+      return;
+    }
+    acctCodeRow.hidden = false;
+    acctCode.value = '';
+    acctCode.focus();
+    setNote(acctNote, 'ok', 'Code sent to ' + (data.email || email) + '. It works for ' +
+      (data.minutes || 10) + ' minutes.');
+  });
+
+  acctVerify.addEventListener('click', async () => {
+    const code = acctCode.value.replace(/\D/g, '').slice(0, 6);
+    if (code.length !== 6) {
+      setNote(acctNote, 'err', 'The code is six numbers.');
+      return;
+    }
+    acctVerify.disabled = true;
+    const { ok, data } = await accountApi('verify', { email: acctEmail.value.trim(), code })
+      .catch(() => ({ ok: false, data: {} }));
+    acctVerify.disabled = false;
+    if (!ok) {
+      setNote(acctNote, 'err', data.error || 'That did not work. Ask for a new code.');
+      return;
+    }
+    account.email = data.email;
+    acctCode.value = '';
+    acctCodeRow.hidden = true;
+    acctNote.className = 'note';
+    acctNote.textContent = '';
+    paintAccount();
+    setNote(acctOutNote, 'ok', 'You are signed in.');
+    adoptChats(data.chats);
+    queueSync();
+    // The uid may have changed to the account's own, and the boost hangs off it.
+    loadBoost();
+  });
+
+  acctCode.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); acctVerify.click(); }
+  });
+  acctEmail.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); acctSend.click(); }
+  });
+
+  acctSignOut.addEventListener('click', async () => {
+    acctSignOut.disabled = true;
+    await accountApi('logout', {}).catch(() => ({ ok: false }));
+    acctSignOut.disabled = false;
+    account.email = null;
+    clearTimeout(account.syncTimer);
+    paintAccount();
+    acctOutNote.textContent = '';
+    setNote(acctNote, 'ok', 'Signed out. Your chats stay in this browser.');
+  });
+
   // ---------------------------------------------------------------- boosts
   const boostState = document.getElementById('boostState');
   const redeemRow = document.getElementById('redeemRow');
@@ -2166,6 +2373,8 @@
   loadChats();
   paintChats();
   renderLog(activeChat());
+  paintAccount();
+  loadAccount();
 
   // The scrim covers the icon while the drawer is open, so a real click closes
   // it; this toggle only matters for keyboard activation on the focused button.

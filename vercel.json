@@ -11,6 +11,7 @@
   "functions": {
     "api/ai.js": { "maxDuration": 300 },
     "api/ai-upload.js": { "maxDuration": 30 },
+    "api/ai-account.js": { "maxDuration": 30 },
     "api/ai-cleanup.js": { "maxDuration": 60 }
   },
   "crons": [

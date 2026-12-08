@@ -1,0 +1,324 @@
+// /api/ai-account.js — optional email accounts for Apricity AI.
+//
+// No passwords. You type an email, we mail six digits, you type them back, and
+// you have an account. An account keeps the two things that otherwise live in
+// one browser:
+//   * the chats, stored under the account instead of only in localStorage
+//   * the boost, because the account remembers the gateway uid it was made with
+//     and signing in sets that uid again (the Pi keys boosts by uid)
+//
+// Endpoints, all same-origin:
+//   GET  /api/ai-account?action=me             { email: null } or { email, chats }
+//   POST /api/ai-account?action=start          { email }        -> mails a code
+//   POST /api/ai-account?action=verify         { email, code }  -> session cookie
+//   POST /api/ai-account?action=logout
+//   POST /api/ai-account?action=chats          { chats }        -> replaced
+//
+// SETUP — Vercel → Settings → Environment Variables:
+//   RESEND_API_KEY              from resend.com
+//   MAIL_FROM                   "Apricity AI <hello@yourdomain.com>" (verified there)
+//   AI_SHARED_SECRET            already set; it also peppers the code hashes
+//   AI_SUPABASE_URL / AI_SUPABASE_SERVICE_KEY   already set
+// And run supabase/account.sql once in the Supabase SQL editor.
+
+import { createClient } from '@supabase/supabase-js';
+import { createHash, randomBytes, randomInt } from 'crypto';
+import {
+  supabaseAdmin,
+  readUidCookie,
+  mintUid,
+  setUidCookie,
+  addCookie,
+} from './_lib/identity.js';
+import { sendCode, mailReady } from './_lib/mail.js';
+
+const SESSION_COOKIE = 'apricity_ai_account';
+const SESSION_DAYS = 180;
+const CODE_MINUTES = 10;
+const RESEND_WAIT_MS = 60_000;
+const MAX_ATTEMPTS = 6;
+const MAX_CHATS = 40;
+const MAX_CHAT_BYTES = 900 * 1024;
+const EMAIL_RE = /^[^@\s]+@[^@\s.]+\.[a-z]{2,}$/i;
+
+const fail = (res, status, error) => res.status(status).json({ error });
+const sha256 = (s) => createHash('sha256').update(s).digest('hex');
+
+function normalizeEmail(value) {
+  const email = String(value || '').trim().toLowerCase().replace(/\s+/g, '');
+  if (!email || email.length > 254 || !EMAIL_RE.test(email)) return null;
+  return email;
+}
+
+// The code is hashed with a secret, so a leaked table still does not hand out
+// working codes. The email is part of the hash, so one code never fits another
+// address.
+function codeHash(email, code) {
+  return sha256(email + ':' + code + ':' + (process.env.AI_SHARED_SECRET || 'apricity'));
+}
+
+function sessionCookie(token) {
+  const secure = process.env.VERCEL_ENV === 'production' ? '; Secure' : '';
+  return `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${
+    SESSION_DAYS * 24 * 60 * 60
+  }${secure}`;
+}
+
+function clearSessionCookie(res) {
+  const secure = process.env.VERCEL_ENV === 'production' ? '; Secure' : '';
+  addCookie(res, `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`);
+}
+
+function readSessionToken(req) {
+  const raw = String(req.headers.cookie || '');
+  for (const part of raw.split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0 && part.slice(0, i).trim() === SESSION_COOKIE) {
+      return decodeURIComponent(part.slice(i + 1).trim());
+    }
+  }
+  return null;
+}
+
+function makeClient(res) {
+  const cfg = supabaseAdmin();
+  if (!cfg) {
+    fail(res, 500, 'AI_SUPABASE_URL / AI_SUPABASE_SERVICE_KEY not set in Vercel env vars');
+    return null;
+  }
+  return createClient(cfg.url, cfg.key, { auth: { persistSession: false } });
+}
+
+async function currentAccount(sb, req) {
+  const token = readSessionToken(req);
+  if (!token) return null;
+
+  const { data: rows } = await sb
+    .from('ai_sessions')
+    .select('account_id, expires_at')
+    .eq('token_hash', sha256(token))
+    .limit(1);
+
+  const session = rows && rows[0];
+  if (!session) return null;
+  if (Date.parse(session.expires_at) < Date.now()) {
+    await sb.from('ai_sessions').delete().eq('token_hash', sha256(token));
+    return null;
+  }
+
+  const { data: account } = await sb
+    .from('ai_accounts')
+    .select('id, email, uid, chats')
+    .eq('id', session.account_id)
+    .maybeSingle();
+
+  return account || null;
+}
+
+// One chat, in the same shape the browser uses. Anything unexpected from a
+// client is dropped here rather than trusted later.
+function cleanChat(c) {
+  if (!c || typeof c !== 'object') return null;
+  const id = String(c.id || '').replace(/[^a-z0-9]/gi, '').slice(0, 40);
+  if (!id) return null;
+
+  const messages = Array.isArray(c.messages)
+    ? c.messages
+        .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
+        .slice(-40)
+        .map((m) => ({ role: m.role, content: m.content.slice(0, 20_000) }))
+    : [];
+
+  return {
+    id,
+    title: String(c.title || 'Chat').slice(0, 60),
+    messages,
+    files: Array.isArray(c.files) ? c.files.filter((x) => typeof x === 'string').slice(0, 200) : [],
+    updatedAt: Number(c.updatedAt) || Date.now(),
+  };
+}
+
+// Newest first, at most MAX_CHATS, and the oldest chats go first if the whole
+// list would not fit. A chat is always kept whole or dropped whole.
+function trimChats(list) {
+  if (!Array.isArray(list)) return null;
+  const out = list
+    .map(cleanChat)
+    .filter(Boolean)
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .slice(0, MAX_CHATS);
+
+  while (out.length && Buffer.byteLength(JSON.stringify(out)) > MAX_CHAT_BYTES) out.pop();
+  return out;
+}
+
+async function handleStart(res, sb, body) {
+  const email = normalizeEmail(body.email);
+  if (!email) return fail(res, 400, 'That does not look like an email address.');
+
+  if (!mailReady()) {
+    return fail(res, 503, 'Email is not set up yet: RESEND_API_KEY and MAIL_FROM are missing.');
+  }
+
+  const { data: prev } = await sb
+    .from('ai_login_codes')
+    .select('sent_at')
+    .eq('email', email)
+    .maybeSingle();
+
+  if (prev) {
+    const waited = Date.now() - Date.parse(prev.sent_at);
+    if (waited < RESEND_WAIT_MS) {
+      const left = Math.ceil((RESEND_WAIT_MS - waited) / 1000);
+      return fail(res, 429, 'Wait ' + left + 's before asking for another code.');
+    }
+  }
+
+  const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+  const now = new Date();
+  const { error } = await sb.from('ai_login_codes').upsert({
+    email,
+    code_hash: codeHash(email, code),
+    expires_at: new Date(now.getTime() + CODE_MINUTES * 60_000).toISOString(),
+    attempts: 0,
+    sent_at: now.toISOString(),
+  });
+  if (error) return fail(res, 500, 'Could not store the code: ' + error.message);
+
+  const sent = await sendCode(email, code);
+  if (!sent.ok) {
+    // No point keeping a code nobody received.
+    await sb.from('ai_login_codes').delete().eq('email', email);
+    return fail(res, 502, 'The email could not be sent. ' + sent.error);
+  }
+
+  return res.status(200).json({ ok: true, email, minutes: CODE_MINUTES });
+}
+
+async function handleVerify(req, res, sb, body) {
+  const email = normalizeEmail(body.email);
+  if (!email) return fail(res, 400, 'That does not look like an email address.');
+  const code = String(body.code || '').replace(/\D/g, '').slice(0, 6);
+  if (code.length !== 6) return fail(res, 400, 'The code is six numbers.');
+
+  const { data: row } = await sb
+    .from('ai_login_codes')
+    .select('code_hash, expires_at, attempts')
+    .eq('email', email)
+    .maybeSingle();
+
+  if (!row) return fail(res, 400, 'That code has expired. Ask for a new one.');
+  if (Date.parse(row.expires_at) < Date.now()) {
+    await sb.from('ai_login_codes').delete().eq('email', email);
+    return fail(res, 400, 'That code has expired. Ask for a new one.');
+  }
+  if (row.attempts >= MAX_ATTEMPTS) {
+    return fail(res, 429, 'Too many wrong tries. Ask for a new code.');
+  }
+  if (row.code_hash !== codeHash(email, code)) {
+    await sb
+      .from('ai_login_codes')
+      .update({ attempts: row.attempts + 1 })
+      .eq('email', email);
+    return fail(res, 400, 'That code is not right.');
+  }
+
+  await sb.from('ai_login_codes').delete().eq('email', email);
+
+  const browserUid = readUidCookie(req);
+  const now = new Date().toISOString();
+
+  const { data: existing } = await sb
+    .from('ai_accounts')
+    .select('id, uid, chats')
+    .eq('email', email)
+    .maybeSingle();
+
+  let account;
+  if (existing) {
+    // The uid on the account wins: that is the one the boost and the uploads
+    // belong to, even when this browser has its own by now.
+    const uid = existing.uid || browserUid || mintUid();
+    const { data: updated, error } = await sb
+      .from('ai_accounts')
+      .update({ uid, last_login_at: now })
+      .eq('id', existing.id)
+      .select('id, uid, chats')
+      .single();
+    if (error) return fail(res, 500, 'Could not sign you in: ' + error.message);
+    account = updated;
+  } else {
+    const { data: created, error } = await sb
+      .from('ai_accounts')
+      .insert({ email, uid: browserUid || mintUid(), last_login_at: now })
+      .select('id, uid, chats')
+      .single();
+    if (error) return fail(res, 500, 'Could not create the account: ' + error.message);
+    account = created;
+  }
+
+  if (account.uid !== browserUid) setUidCookie(res, account.uid);
+
+  const token = randomBytes(32).toString('base64url');
+  const { error: sessErr } = await sb.from('ai_sessions').insert({
+    token_hash: sha256(token),
+    account_id: account.id,
+    expires_at: new Date(Date.now() + SESSION_DAYS * 86_400_000).toISOString(),
+  });
+  if (sessErr) return fail(res, 500, 'Could not open a session: ' + sessErr.message);
+
+  addCookie(res, sessionCookie(token));
+
+  return res.status(200).json({
+    ok: true,
+    email,
+    chats: Array.isArray(account.chats) ? account.chats : [],
+  });
+}
+
+export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+
+  const sb = makeClient(res);
+  if (!sb) return;
+
+  const action = String(req.query.action || 'me').toLowerCase();
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+
+  if (action === 'me' && req.method === 'GET') {
+    const account = await currentAccount(sb, req);
+    if (!account) return res.status(200).json({ email: null, chats: [] });
+    return res.status(200).json({
+      email: account.email,
+      chats: Array.isArray(account.chats) ? account.chats : [],
+    });
+  }
+
+  if (action === 'start' && req.method === 'POST') return handleStart(res, sb, body);
+  if (action === 'verify' && req.method === 'POST') return handleVerify(req, res, sb, body);
+
+  if (action === 'logout' && req.method === 'POST') {
+    const token = readSessionToken(req);
+    if (token) await sb.from('ai_sessions').delete().eq('token_hash', sha256(token));
+    clearSessionCookie(res);
+    return res.status(200).json({ ok: true });
+  }
+
+  if (action === 'chats' && req.method === 'POST') {
+    const account = await currentAccount(sb, req);
+    if (!account) return fail(res, 401, 'Sign in first.');
+
+    const chats = trimChats(body.chats);
+    if (!chats) return fail(res, 400, 'Expected a list of chats.');
+
+    const { error } = await sb
+      .from('ai_accounts')
+      .update({ chats, updated_at: new Date().toISOString() })
+      .eq('id', account.id);
+    if (error) return fail(res, 500, 'Could not save the chats: ' + error.message);
+
+    return res.status(200).json({ ok: true, chats: chats.length });
+  }
+
+  return fail(res, 400, 'Unknown or missing action: ' + action);
+}

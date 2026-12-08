@@ -3,9 +3,11 @@
 // The underscore prefix keeps this out of Vercel's route table: files in /api
 // starting with "_" are not turned into endpoints.
 //
-// One stable, anonymous id per browser, no accounts. HttpOnly so page scripts
-// cannot read or rewrite it, and signed so the Pi knows the uid came from us
-// rather than from someone editing a header by hand.
+// One stable, anonymous id per browser. An account is optional: it stores the
+// uid it was made with, so signing in on another device restores the same one
+// (and with it the boost and the files). HttpOnly so page scripts cannot read
+// or rewrite it, and signed so the Pi knows the uid came from us rather than
+// from someone editing a header by hand.
 
 import { createHmac, randomUUID } from 'crypto';
 
@@ -26,6 +28,31 @@ export function signedUid(uid, secret) {
   return uid + '.' + createHmac('sha256', secret).update(uid).digest('base64url');
 }
 
+export function readUidCookie(req) {
+  const uid = parseCookies(req.headers.cookie)[UID_COOKIE];
+  return uid && UID_RE.test(uid) ? uid : null;
+}
+
+export function mintUid() {
+  return randomUUID().replace(/-/g, '');
+}
+
+// A response can carry more than one cookie (account session + uid), so the
+// header is kept as a list instead of being overwritten.
+export function addCookie(res, cookie) {
+  const prev = res.getHeader('Set-Cookie');
+  if (!prev) res.setHeader('Set-Cookie', cookie);
+  else res.setHeader('Set-Cookie', Array.isArray(prev) ? [...prev, cookie] : [prev, cookie]);
+}
+
+export function setUidCookie(res, uid) {
+  const secure = process.env.VERCEL_ENV === 'production' ? '; Secure' : '';
+  addCookie(
+    res,
+    `${UID_COOKIE}=${uid}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${YEAR_SECONDS}${secure}`
+  );
+}
+
 // Returns { uid, identity } or null if the function is misconfigured.
 export function getIdentity(req, res) {
   const secret = process.env.AI_SHARED_SECRET;
@@ -33,12 +60,8 @@ export function getIdentity(req, res) {
 
   let uid = parseCookies(req.headers.cookie)[UID_COOKIE];
   if (!uid || !UID_RE.test(uid)) {
-    uid = randomUUID().replace(/-/g, '');
-    const secure = process.env.VERCEL_ENV === 'production' ? '; Secure' : '';
-    res.setHeader(
-      'Set-Cookie',
-      `${UID_COOKIE}=${uid}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${YEAR_SECONDS}${secure}`
-    );
+    uid = mintUid();
+    setUidCookie(res, uid);
   }
   return { uid, identity: signedUid(uid, secret) };
 }
