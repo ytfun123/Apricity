@@ -1,37 +1,42 @@
-// Sends the six-digit sign-in code. One HTTPS call to Resend, no SDK and no
-// extra dependency: the whole provider surface we need is a POST with a key.
+// Sends the six-digit sign-in code.
 //
-// Env vars (Vercel → Settings → Environment Variables):
-//   RESEND_API_KEY   from resend.com
-//   MAIL_FROM        a sender that Resend has verified, e.g.
-//                    "Apricity AI <hello@yourdomain.com>"
+// Two ways, in order of preference:
 //
-// A free Resend account without a domain can only send from onboarding@resend.dev
-// and only to the address that owns the account, which is fine for a test.
+//   1. The Apps Script web app that already serves the boost codes. It runs as
+//      the owner's Google account, so the mail leaves from that Gmail address
+//      and no new service or domain is needed. Needs the `sendcode` block in
+//      google/apps-script.gs (SHEET_WEBAPP_URL + SHEET_TOKEN are already set).
+//
+//   2. Resend, when RESEND_API_KEY and MAIL_FROM are set. One HTTPS call, and
+//      the sender must be a verified domain there.
+//
+// With neither, the endpoint says so instead of pretending to send.
 
 const RESEND_URL = 'https://api.resend.com/emails';
 const MINUTES = 10;
 
 export function mailReady() {
-  return Boolean(process.env.RESEND_API_KEY && process.env.MAIL_FROM);
+  return (
+    Boolean(process.env.RESEND_API_KEY && process.env.MAIL_FROM) ||
+    Boolean(process.env.SHEET_WEBAPP_URL && process.env.SHEET_TOKEN)
+  );
 }
 
-export async function sendCode(to, code) {
+async function sendViaResend(to, code) {
   const key = process.env.RESEND_API_KEY;
   const from = process.env.MAIL_FROM;
-  if (!key || !from) return { ok: false, error: 'RESEND_API_KEY or MAIL_FROM is not set in Vercel env vars.' };
 
   const text =
     `Your Apricity AI code is ${code}.\n\n` +
     `It works for ${MINUTES} minutes, and only once.\n` +
-    `If you did not ask for this, ignore this message — nothing changes.\n`;
+    `If you did not ask for this, ignore this message - nothing changes.\n`;
 
   // Kept plain on purpose: a code in a mail client is read, not admired, and
   // heavy HTML is the first thing a strict school or company filter drops.
   const html =
     `<p>Your Apricity AI code is <b style="font-size:22px;letter-spacing:4px">${code}</b>.</p>` +
     `<p>It works for ${MINUTES} minutes, and only once.<br>` +
-    `If you did not ask for this, ignore this message — nothing changes.</p>`;
+    `If you did not ask for this, ignore this message - nothing changes.</p>`;
 
   const r = await fetch(RESEND_URL, {
     method: 'POST',
@@ -42,10 +47,44 @@ export async function sendCode(to, code) {
   if (!r) return { ok: false, error: 'The mail service is unreachable right now.' };
   if (!r.ok) {
     const data = await r.json().catch(() => ({}));
-    // 403 usually means the sender domain is not verified, which is the one
-    // mistake the owner can fix in a minute. Say so instead of "failed".
     const detail = String(data.message || data.name || '').slice(0, 160);
     return { ok: false, error: detail || `The mail service refused the message (${r.status}).` };
   }
   return { ok: true };
+}
+
+async function sendViaAppsScript(to, code) {
+  const r = await fetch(process.env.SHEET_WEBAPP_URL, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      token: process.env.SHEET_TOKEN,
+      action: 'sendcode',
+      to,
+      code,
+      minutes: MINUTES,
+    }),
+  }).catch(() => null);
+
+  if (!r) return { ok: false, error: 'The mail script is unreachable right now.' };
+
+  const data = await r.json().catch(() => ({}));
+  if (data.ok) return { ok: true };
+
+  const map = {
+    'unknown action':
+      'The Apps Script does not send codes yet. Add the sendcode block from google/apps-script.gs and redeploy it.',
+    unauthorized: 'SHEET_TOKEN does not match the TOKEN in the Apps Script.',
+    missing: 'The mail script was given an address or a code it could not read.',
+  };
+  return { ok: false, error: map[data.error] || String(data.error || 'The mail script refused the message.') };
+}
+
+export async function sendCode(to, code) {
+  if (process.env.RESEND_API_KEY && process.env.MAIL_FROM) return sendViaResend(to, code);
+  if (process.env.SHEET_WEBAPP_URL && process.env.SHEET_TOKEN) return sendViaAppsScript(to, code);
+  return {
+    ok: false,
+    error: 'No mail sender is set up: add the sendcode block to the Apps Script, or set RESEND_API_KEY and MAIL_FROM.',
+  };
 }
