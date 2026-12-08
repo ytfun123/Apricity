@@ -42,7 +42,7 @@ after the `unlocker` one:
   dir: 'cabri-senior',
   name: 'Cabri Senior',
   icon: 'icon.svg',
-  desc: 'A Cabri fan app for the TI-84 Plus CE: CabriJr launcher, a Cabri Beta drawing page with turbo cursor and an 8x8 pixel editor (16 presets plus all 256 colours), eight games including snake, tic tac toe and rock-paper-scissors (both with a two-player mode), a ten second GTA 6 joke, a phone-keypad notepad, pixel art up to 48x24 with zoom, a stopwatch and a lucky picker. Notes and drawings save to four slots each as AppVars.',
+  desc: 'A Cabri fan app for the TI-84 Plus CE: CabriJr launcher, a Cabri Beta drawing page with turbo cursor and an 8x8 pixel editor (16 presets plus all 256 colours), nine games including snake, tic tac toe and rock-paper-scissors (both with a two-player mode), a ten second GTA 6 joke, a cute GTA -5 text heist, a phone-keypad notepad, pixel art up to 48x24 with zoom, a stopwatch and a lucky picker. Notes and drawings save to four slots each as AppVars.',
   model: 'ce',
   installedMsg: 'Cabri Senior installed \u2713'
 }
