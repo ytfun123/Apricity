@@ -7,7 +7,7 @@ Drop-in folder for `apps/ti-flash/docs/our-apps/cabri-senior/`, in the same shap
 | file | what it is |
 | --- | --- |
 | `clibs.8xg` | libload libraries (GraphX / fileioc / etc.) — required, the program fails at launch without them |
-| `CABRISR.8xp` | Cabri Senior itself |
+| `CABRISR.8xp` | Cabri Senior itself (notes save to AppVars `CBNOT1`–`CBNOT4`, drawings to `CBART1`–`CBART4`) |
 | `icon.svg` | 80×80 card icon |
 | `manifest.json` | send order and queue labels |
 
@@ -42,7 +42,7 @@ after the `unlocker` one:
   dir: 'cabri-senior',
   name: 'Cabri Senior',
   icon: 'icon.svg',
-  desc: 'A Cabri fan app for the TI-84 Plus CE: CabriJr launcher, a Cabri Beta drawing page with an 8x8 pixel cursor editor (16 presets plus all 256 colours), four games, a ten second GTA 6 joke, a phone-keypad notepad and a 26x13 pixel-art pad.',
+  desc: 'A Cabri fan app for the TI-84 Plus CE: CabriJr launcher, a Cabri Beta drawing page with turbo cursor and an 8x8 pixel editor (16 presets plus all 256 colours), eight games including snake and tic tac toe, a ten second GTA 6 joke, a phone-keypad notepad, pixel art up to 48x24 with zoom, a stopwatch and a lucky picker. Notes and drawings save to four slots each as AppVars.',
   model: 'ce',
   installedMsg: 'Cabri Senior installed \u2713'
 }
