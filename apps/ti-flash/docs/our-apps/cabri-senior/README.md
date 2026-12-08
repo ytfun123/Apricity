@@ -27,7 +27,7 @@ arrays are `BUILTIN_FILES` and `GAME_CATEGORIES` only). A card needs:
 * an entry in `OUR_APPS` with `dir`, `name`, `icon`, `desc`, `model`, `installedMsg`;
 * `<dir>/<icon>` to exist — the card sets `img.src = 'our-apps/<dir>/<icon>'`;
 * `<dir>/manifest.json` returning a JSON array of `{ "file", "label" }`, each
-  `file` present next to it — the card fetches it with `?v=7` and sends the files
+  `file` present next to it — the card fetches it with `?v=8` and sends the files
   in order through `window.tiFlash.addFileFromPath`;
 * `model: 'ce'`, which is what the "TI-84 Plus CE" tab filters on (`ce` and
   `both` cards survive that tab, `plus`/`python` are hidden).
@@ -42,14 +42,14 @@ after the `unlocker` one:
   dir: 'cabri-senior',
   name: 'Cabri Senior',
   icon: 'icon.svg',
-  desc: 'A Cabri fan app for the TI-84 Plus CE: CabriJr launcher, a Cabri Beta drawing page with turbo cursor and an 8x8 pixel editor (16 presets plus all 256 colours), eight games including snake and tic tac toe, a ten second GTA 6 joke, a phone-keypad notepad, pixel art up to 48x24 with zoom, a stopwatch and a lucky picker. Notes and drawings save to four slots each as AppVars.',
+  desc: 'A Cabri fan app for the TI-84 Plus CE: CabriJr launcher, a Cabri Beta drawing page with turbo cursor and an 8x8 pixel editor (16 presets plus all 256 colours), eight games including snake, tic tac toe and rock-paper-scissors (both with a two-player mode), a ten second GTA 6 joke, a phone-keypad notepad, pixel art up to 48x24 with zoom, a stopwatch and a lucky picker. Notes and drawings save to four slots each as AppVars.',
   model: 'ce',
   installedMsg: 'Cabri Senior installed \u2713'
 }
 ```
 
 If the card still shows the old contents after a deploy, bump the `?v=` on the
-`manifest.json` fetch in that same script (it is `v=7` today) — that string is
+`manifest.json` fetch in that same script (it is `v=8` today) — that string is
 the only cache busting the folder has.
 
 ## On the calculator after sending
