@@ -68,8 +68,28 @@ async function sendViaAppsScript(to, code) {
 
   if (!r) return { ok: false, error: 'The mail script is unreachable right now.' };
 
-  const data = await r.json().catch(() => ({}));
+  // Apps Script answers with an HTML error page when the script itself throws,
+  // so a JSON parse alone would hide the reason behind "refused the message".
+  const raw = await r.text().catch(() => '');
+  let data = {};
+  try {
+    data = raw.trim().startsWith('{') ? JSON.parse(raw) : {};
+  } catch {
+    data = {};
+  }
   if (data.ok) return { ok: true };
+
+  if (!raw.trim().startsWith('{')) {
+    if (/permission to call MailApp|script\.send_mail/i.test(raw)) {
+      return {
+        ok: false,
+        error:
+          'The Apps Script has no permission to send mail yet. Open the script, run a function that calls ' +
+          'MailApp once and allow it, then try again.',
+      };
+    }
+    return { ok: false, error: 'The Apps Script returned an error page. Check its Executions list for the reason.' };
+  }
 
   const map = {
     'unknown action':
