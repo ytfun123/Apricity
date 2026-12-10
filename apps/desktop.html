@@ -837,7 +837,7 @@
   <script>
     let zIndexCounter = 10;
     let windowIdCounter = 0;
-    let windowPhysicsEnabled = localStorage.getItem('cfg_windowPhysics') !== 'true';
+    let windowPhysicsEnabled = localStorage.getItem('cfg_windowPhysics') === 'true';
     let desktopMessageQueue = [];
     localStorage.removeItem('cfg_windowPhysicsDespawns');
     localStorage.removeItem('cfg_desktopLockedDown');
