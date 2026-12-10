@@ -837,7 +837,7 @@
   <script>
     let zIndexCounter = 10;
     let windowIdCounter = 0;
-    let windowPhysicsEnabled = localStorage.getItem('cfg_windowPhysics') !== 'false';
+    let windowPhysicsEnabled = localStorage.getItem('cfg_windowPhysics') !== 'true';
     let desktopMessageQueue = [];
     localStorage.removeItem('cfg_windowPhysicsDespawns');
     localStorage.removeItem('cfg_desktopLockedDown');
@@ -2306,13 +2306,13 @@
             <div class="gnome-about-header">
               <div style="font-size:3.5rem;">🚀</div>
               <h2 style="margin:0;">Apricity Desktop</h2>
-              <p style="opacity:0.7; margin:0;">Build 28.08.2026</p>
+              <p style="opacity:0.7; margin:0;">Beta 3</p>
             </div>
             <div class="gnome-card">
               <div class="gnome-row" style="flex-direction: column; align-items: flex-start;"><label>Browser Details</label><span class="ua-string">${navigator.userAgent}</span></div>
-              <div class="gnome-row"><label>Kernel Version</label><button type="button" id="gnome-kernel-version" onclick="revealWindowPhysicsToggle()" style="opacity:0.65; font-family:monospace; color:inherit; background:none; border:none; padding:0; cursor:pointer;">0.0.1-apricity</button></div>
+              <div class="gnome-row"><label>Kernel Version</label><button type="button" id="gnome-kernel-version" onclick="revealWindowPhysicsToggle()" style="opacity:0.65; font-family:monospace; color:inherit; background:none; border:none; padding:0; cursor:pointer;">0.0.5-apricity</button></div>
               <div class="gnome-row"><label>Window Manager</label><span style="opacity:0.65; font-family:monospace;">ApricityWM v2.0b1</span></div>
-              <div class="gnome-row" id="gnome-window-physics-row" style="display:none;"><label>Window Physics</label><input type="checkbox" id="gnome-chk-window-physics" onchange="toggleWindowPhysics(this.checked)"></div>
+              <div class="gnome-row" id="gnome-window-physics-row" style="display:none;"><label>Normal Windows</label><input type="checkbox" id="gnome-chk-window-physics" onchange="toggleWindowPhysics(this.checked)"></div>
               <div class="gnome-row"><label>Sleep affects real device</label><input type="checkbox" id="gnome-chk-sleep-real" onchange="toggleSleepRealDevice(this.checked)"></div>
               <div class="gnome-row"><label>Big sleep icon</label><input type="checkbox" id="gnome-chk-sleep-big" onchange="toggleSleepBigIcon(this.checked)"></div>
               <div class="gnome-row" style="background: rgba(255,0,0,0.05);"><label style="color: #c0392b;">System Maintenance</label><button class="panel-btn" style="background:#e74c3c; color:white; border:none;" onclick="triggerSystemHardReset()">Reset Desktop</button></div>
