@@ -1,27 +1,43 @@
-06/20/2026: Added update log, option to turn off background every where but home page.
+2026-06-20
+- Started this update log and added an option to disable backgrounds on every page except Home.
 
-06/26/2026: added more games , fixed minecraft, fixed youtube no more need to scroll,and here is little surprise for yall: we working on discord so stay here.
+2026-06-26
+- Added more games, fixed Minecraft, and improved YouTube so less scrolling is needed.
+- Began work on a Discord-inspired app.
 
-06/27/2026: fixed movies added multiple sources from which to eatch movie(Most movies work on source 2)
+2026-06-27
+- Fixed the movies section and added multiple movie sources. Most movies work best with Source 2.
 
-07/10/2026: We have now minecraft server in eagler craft wss://obscure-space-happiness-5vj7w6gp5ph495v-25565.app.github.dev/
+2026-07-10
+- Added a Minecraft server for Eaglercraft
 
-07/12/2026: Added chillcord discord copy.
+2026-07-12
+- Added Chillcord, a Discord-inspired app.
 
-07/18/2026: updated chillcord logo, now its better.
+2026-07-23
+- Fixed Minecraft 1.20 and began replacing placeholder game icons with game-specific icons.
 
-07/23/2026: Fixed minecrfat 1.20, started adding actual games icons insted of old icons.
+2026-07-26
+- Temporarily removed Chillcord after a security incident while it was being fixed.
 
-07/26/2026: !!!Chillcord was hacked so we removed it fro mapricity for fixing!!!
+2026-07-29
+- Restored Chillcord and added CAPTCHA. Chillcord does not collect email addresses or phone numbers.
 
-07/29/2026: Chillcord was fully fixed, was added capctha, but still chillcord doesnt collect emails and phone numbers.
+2026-08-29
+- Added TI-Flash and netchat, and made improvements to the desktop app.
 
-08/29/2026: Added ti_flash, netchat , fixed and added some things to desktop app.
+2026-09-30
+- Updated Radical Simplifier to version 2.10 in TI-Flash.
 
-09/30/2026: Radical Simplifier updated to v2.10 in ti-flash.
+2026-10-12
+- Added GTA V (in development), Discord and TikTok links with QR codes, and Retro Bowl.
 
-10/12/2026: Added GTA V (in dev), social links (Discord + TikTok) with QR codes, and Retro Bowl.
+2026-10-28
+- Geometry Dash now launches the full web port. The previous version remains available as Geometry Dash Lite.
 
-10/28/2026: Geometry Dash now launches the full web port; the previous version is kept as Geometry Dash Lite.
+2026-11-07
+- Following a DDoS attack, removed spam and bot accounts from Chillcord. We apologize to anyone whose account was affected.
 
-11/7/2026: We are sorry if your account in chillcord was deleted, we had ddos attack so we needed to clean the spamming bots
+2026-12-10
+- Multi-language support has been expanded to the desktop app
+- New version of desktop app that includes a new paint app and a media player

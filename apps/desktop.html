@@ -872,6 +872,7 @@
       { id: 'firefox', title: 'Browser', icon: '🌐', run: () => openFirefoxApp() },
       { id: 'notepad', title: 'Notepad', icon: '📝', run: (txt, name, idx) => openNotepadApp(txt, name, idx) },
       { id: 'paint', title: 'Paint', icon: '🎨', run: () => openPaintApp() },
+      { id: 'mediaplayer', title: 'Media Player', icon: '🎬', run: () => openMediaPlayerApp() },
       { id: 'chillcord', title: 'Chillcord', icon: '💬', run: () => openAudacityApp() },
       { id: 'youtube', title: 'YouTube', icon: '📺', run: () => openYouTubeApp() },
       { id: 'gamecenter', title: 'Game Centre', icon: '🕹️', run: () => openGameCenter() },
@@ -2223,10 +2224,672 @@
       openWindow(`Notepad - ${currentFileName}`, noteView);
     }
 
+    function openMediaPlayerApp() {
+      const view = document.createElement('div');
+      view.className = 'media-player-app';
+      view.innerHTML = `
+        <style>
+          .media-player-app { height:100%; min-height:0; display:flex; flex-direction:column; background:var(--window-bg); color:var(--text-color); font:14px Inter,system-ui,sans-serif; }
+          .media-player-app * { box-sizing:border-box; }
+          .media-player-app [hidden] { display:none !important; }
+          .mp-toolbar { display:flex; align-items:center; gap:8px; padding:10px 12px; background:var(--title-bg); border-bottom:1px solid var(--title-border); flex-wrap:wrap; }
+          .mp-toolbar button,.mp-track { border:1px solid var(--panel-border); border-radius:var(--control-radius); padding:7px 12px; background:var(--window-bg); color:var(--text-color); cursor:pointer; }
+          .mp-toolbar button:hover,.mp-track:hover { background:var(--icon-hover); }
+          .mp-toolbar button:disabled { opacity:.45; cursor:default; }
+          .mp-file-input { display:none; }
+          .mp-stage { flex:1; min-height:160px; display:flex; align-items:center; justify-content:center; padding:14px; background:#10141d; color:#f8fafc; overflow:hidden; }
+          .mp-video { display:block; max-width:100%; max-height:100%; width:auto; height:auto; }
+          .mp-audio-card,.mp-empty { text-align:center; padding:28px; color:#e7edf5; }
+          .mp-audio-icon { font-size:64px; line-height:1.2; margin-bottom:8px; }
+          .mp-audio { width:min(520px,80vw); display:block; margin-top:14px; }
+          .mp-library { height:190px; min-height:100px; display:flex; flex-direction:column; background:var(--window-bg); border-top:1px solid var(--title-border); }
+          .mp-library-head { padding:8px 12px; font-size:12px; font-weight:700; border-bottom:1px solid var(--title-border); }
+          .mp-queue { flex:1; min-height:0; overflow:auto; padding:6px; }
+          .mp-track { display:block; width:100%; text-align:left; margin-bottom:4px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+          .mp-track.active { border-color:var(--accent-color); background:var(--icon-hover); }
+          .mp-status { display:flex; gap:6px; align-items:center; padding:7px 12px; font-size:12px; color:var(--text-color); opacity:.8; border-top:1px solid var(--title-border); }
+          .mp-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+          .media-player-app.dragging .mp-stage { outline:3px dashed var(--accent-color); outline-offset:-8px; }
+        </style>
+        <div class="mp-toolbar">
+          <button type="button" class="mp-open">＋ <span>Open files</span></button>
+          <input class="mp-file-input" type="file" accept="audio/*,video/*" multiple>
+          <button type="button" class="mp-previous" disabled>⏮ <span>Previous</span></button>
+          <button type="button" class="mp-next" disabled>⏭ <span>Next</span></button>
+        </div>
+        <div class="mp-stage">
+          <div class="mp-empty">
+            <div class="mp-audio-icon">🎵</div>
+            <div class="mp-status-label">Choose audio or video files to begin.</div>
+            <div class="mp-hint" style="font-size:12px;opacity:.72;margin-top:8px;">Add audio or video files to the queue.</div>
+          </div>
+          <div class="mp-audio-card" hidden>
+            <div class="mp-audio-icon">🎧</div>
+            <div class="mp-audio-name"></div>
+            <audio class="mp-audio" controls></audio>
+          </div>
+          <video class="mp-video" controls playsinline hidden></video>
+        </div>
+        <div class="mp-library">
+          <div class="mp-library-head">Playlist</div>
+          <div class="mp-queue"><div class="mp-status-label">No files in queue.</div></div>
+        </div>
+        <div class="mp-status"><span class="mp-state">Nothing playing</span><span class="mp-name"></span></div>
+      `;
+
+      const fileInput = view.querySelector('.mp-file-input');
+      const queueView = view.querySelector('.mp-queue');
+      const audio = view.querySelector('.mp-audio');
+      const video = view.querySelector('.mp-video');
+      const emptyState = view.querySelector('.mp-empty');
+      const audioCard = view.querySelector('.mp-audio-card');
+      const audioName = view.querySelector('.mp-audio-name');
+      const status = view.querySelector('.mp-state');
+      const currentName = view.querySelector('.mp-name');
+      const previousButton = view.querySelector('.mp-previous');
+      const nextButton = view.querySelector('.mp-next');
+      let queue = [];
+      let currentIndex = -1;
+      let currentUrl = null;
+
+      const releaseCurrentMedia = () => {
+        audio.pause(); video.pause();
+        audio.removeAttribute('src'); video.removeAttribute('src');
+        audio.load(); video.load();
+        if (currentUrl) URL.revokeObjectURL(currentUrl);
+        currentUrl = null;
+      };
+      const renderQueue = () => {
+        queueView.replaceChildren();
+        if (!queue.length) {
+          const message = document.createElement('div');
+          message.className = 'mp-status-label';
+          message.textContent = 'No files in queue.';
+          queueView.appendChild(message);
+        } else {
+          queue.forEach((file, index) => {
+            const track = document.createElement('button');
+            track.type = 'button';
+            track.className = 'mp-track' + (index === currentIndex ? ' active' : '');
+            track.textContent = `${index === currentIndex ? '▶ ' : ''}${file.name}`;
+            track.title = file.name;
+            track.addEventListener('click', () => playIndex(index));
+            queueView.appendChild(track);
+          });
+        }
+        previousButton.disabled = queue.length < 2;
+        nextButton.disabled = queue.length < 2;
+      };
+      const playIndex = (index) => {
+        if (index < 0 || index >= queue.length) return;
+        releaseCurrentMedia();
+        currentIndex = index;
+        const file = queue[index];
+        currentUrl = URL.createObjectURL(file);
+        const isVideo = file.type.startsWith('video/') || /\.(mp4|m4v|mov|webm|ogv|avi|mkv)$/i.test(file.name);
+        emptyState.hidden = true;
+        audioCard.hidden = isVideo;
+        video.hidden = !isVideo;
+        if (isVideo) {
+          video.src = currentUrl;
+          video.load();
+        } else {
+          audioName.textContent = file.name;
+          audio.src = currentUrl;
+          audio.load();
+        }
+        status.textContent = 'Now playing';
+        currentName.textContent = file.name;
+        renderQueue();
+        const player = isVideo ? video : audio;
+        const playRequest = player.play();
+        if (playRequest && typeof playRequest.catch === 'function') {
+          playRequest.catch(() => { status.textContent = 'Playback is ready. Press Play in the controls.'; });
+        }
+      };
+      const addFiles = (files) => {
+        const selected = Array.from(files || []);
+        const supported = selected.filter(file =>
+          file.type.startsWith('audio/') || file.type.startsWith('video/') ||
+          /\.(mp3|wav|ogg|oga|m4a|aac|flac|opus|mp4|m4v|mov|webm|ogv|avi|mkv)$/i.test(file.name)
+        );
+        if (!supported.length) {
+          status.textContent = selected.length ? 'No supported audio or video files were selected.' : 'Choose audio or video files to begin.';
+          return;
+        }
+        queue = queue.concat(supported);
+        renderQueue();
+        if (currentIndex === -1) playIndex(0);
+        if (supported.length < selected.length) status.textContent = 'Unsupported files were skipped.';
+      };
+      const goPrevious = () => {
+        if (currentIndex > 0) playIndex(currentIndex - 1);
+        else if (currentIndex === 0) {
+          const player = video.hidden ? audio : video;
+          if (player.currentTime > 3) player.currentTime = 0;
+          else playIndex(queue.length - 1);
+        }
+      };
+      const goNext = () => { if (queue.length) playIndex((currentIndex + 1) % queue.length); };
+
+      view.querySelector('.mp-open').addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', () => {
+        addFiles(fileInput.files);
+        fileInput.value = '';
+      });
+      previousButton.addEventListener('click', goPrevious);
+      nextButton.addEventListener('click', goNext);
+      audio.addEventListener('ended', goNext);
+      video.addEventListener('ended', goNext);
+      [audio, video].forEach(player => player.addEventListener('error', () => {
+        status.textContent = 'This file could not be played by your browser.';
+      }));
+      view.addEventListener('dragover', event => { event.preventDefault(); view.classList.add('dragging'); });
+      view.addEventListener('dragleave', event => {
+        if (!view.contains(event.relatedTarget)) view.classList.remove('dragging');
+      });
+      view.addEventListener('drop', event => {
+        event.preventDefault();
+        view.classList.remove('dragging');
+        addFiles(event.dataTransfer && event.dataTransfer.files);
+      });
+
+      const desktop = document.getElementById('desktop');
+      const width = Math.min(900, Math.max(480, desktop.clientWidth - 48));
+      const height = Math.min(680, Math.max(380, desktop.clientHeight - 32));
+      const winId = openWindow('Media Player', view);
+      const playerWindow = document.getElementById(winId);
+      playerWindow.style.width = `${width}px`;
+      playerWindow.style.height = `${height}px`;
+      playerWindow.style.left = `${Math.max(0, (desktop.clientWidth - width) / 2)}px`;
+      playerWindow.style.top = `${Math.max(0, (desktop.clientHeight - height) / 2)}px`;
+      const cleanup = new MutationObserver(() => {
+        if (!document.body.contains(view)) {
+          releaseCurrentMedia();
+          cleanup.disconnect();
+        }
+      });
+      cleanup.observe(desktop, { childList: true });
+    }
+
     function openPaintApp() {
-      const paintView = document.createElement('div'); paintView.style.height="100%";
-      paintView.innerHTML = `<iframe src="https://jspaint.app" style="width:100%; height:100%; border:none; background:white;"></iframe>`;
-      openWindow('Paint', paintView);
+      const paintView = document.createElement('div');
+      const t = (text) => window.AppLanguage ? window.AppLanguage.t(text) : text;
+      paintView.className = 'paint-app';
+      paintView.tabIndex = 0;
+      paintView.innerHTML = `
+        <style>
+          .paint-app { height:100%; min-height:0; display:flex; flex-direction:column; background:#e9edf2; color:#202631; font:13px Inter,system-ui,sans-serif; outline:none; }
+          .paint-app * { box-sizing:border-box; }
+          .paint-app button,.paint-app select,.paint-app input { font:inherit; }
+          .paint-menu { display:flex; align-items:center; gap:4px; padding:7px 10px; background:#f8fafc; border-bottom:1px solid #d5dbe3; flex-wrap:wrap; }
+          .paint-menu button,.paint-tool,.paint-control { border:1px solid transparent; border-radius:6px; background:transparent; color:inherit; cursor:pointer; }
+          .paint-menu button { padding:6px 10px; }
+          .paint-menu button:hover,.paint-tool:hover { background:#e8eef7; border-color:#d6e0ee; }
+          .paint-menu button:disabled { opacity:.45; cursor:default; }
+          .paint-toolbar { display:flex; align-items:center; gap:12px; padding:9px 12px; background:#fff; border-bottom:1px solid #d5dbe3; flex-wrap:wrap; }
+          .paint-tool-group { display:flex; gap:3px; align-items:center; }
+          .paint-tool { min-width:62px; padding:6px 7px; display:flex; flex-direction:column; align-items:center; gap:3px; font-size:11px; }
+          .paint-tool.active { color:#145fc2; background:#e6f0ff; border-color:#b8d4fb; }
+          .paint-divider { width:1px; align-self:stretch; background:#dfe4eb; }
+          .paint-options { display:flex; align-items:center; gap:8px; }
+          .paint-options label { display:flex; align-items:center; gap:6px; white-space:nowrap; }
+          .paint-options select { border:1px solid #ccd4df; border-radius:5px; background:white; padding:5px 7px; color:#202631; }
+          .paint-colors { display:flex; align-items:center; gap:8px; margin-left:auto; }
+          .paint-color-chip { width:34px; height:34px; border:1px solid #aeb8c5; border-radius:7px; padding:2px; background:#fff; cursor:pointer; }
+          .paint-color-chip input { width:100%; height:100%; padding:0; border:0; cursor:pointer; background:none; }
+          .paint-swap { border:0; background:transparent; cursor:pointer; font-size:18px; color:#657184; }
+          .paint-palette { display:flex; gap:3px; padding:8px 12px; background:#f8fafc; border-bottom:1px solid #d5dbe3; flex-wrap:wrap; }
+          .paint-swatch { width:21px; height:21px; border:1px solid rgba(0,0,0,.2); border-radius:4px; cursor:pointer; }
+          .paint-swatch:hover { outline:2px solid #7da9e8; outline-offset:1px; }
+          .paint-workspace { flex:1; min-height:0; overflow:auto; padding:24px; background-color:#dce2e9; background-image:radial-gradient(#c0c9d4 0.8px,transparent 0.8px); background-size:14px 14px; }
+          .paint-canvas-wrap { position:relative; width:max-content; height:max-content; margin:auto; box-shadow:0 3px 14px rgba(25,35,50,.22); background:white; line-height:0; }
+          .paint-canvas,.paint-selection-canvas { display:block; background:white; touch-action:none; cursor:crosshair; }
+          .paint-selection-canvas { position:absolute; inset:0; pointer-events:none; background:transparent; }
+          .paint-status { display:flex; justify-content:space-between; gap:10px; padding:6px 12px; background:#f8fafc; border-top:1px solid #d5dbe3; color:#647184; font-size:11px; }
+          @media(max-width:700px) { .paint-colors { margin-left:0; } .paint-workspace { padding:12px; } .paint-toolbar { gap:7px; } }
+        </style>
+        <div class="paint-menu">
+          <button type="button" data-action="new"><span aria-hidden="true">＋</span> <span>New</span></button>
+          <button type="button" data-action="open"><span aria-hidden="true">📂</span> <span>Open</span></button>
+          <button type="button" data-action="save"><span aria-hidden="true">💾</span> <span>Save PNG</span></button>
+          <span class="paint-divider"></span>
+          <button type="button" data-action="undo" title="Undo"><span aria-hidden="true">↶</span> <span>Undo</span></button>
+          <button type="button" data-action="redo" title="Redo"><span aria-hidden="true">↷</span> <span>Redo</span></button>
+          <span class="paint-divider"></span>
+          <button type="button" data-action="resize"><span aria-hidden="true">↔</span> <span>Resize</span></button>
+          <button type="button" data-action="rotate"><span aria-hidden="true">⤾</span> <span>Rotate 90°</span></button>
+          <button type="button" data-action="flip-horizontal"><span aria-hidden="true">↔</span> <span>Flip horizontal</span></button>
+          <button type="button" data-action="flip-vertical"><span aria-hidden="true">↕</span> <span>Flip vertical</span></button>
+          <button type="button" data-action="crop" disabled><span aria-hidden="true">▣</span> <span>Crop</span></button>
+          <button type="button" data-action="clear"><span aria-hidden="true">▧</span> <span>Clear</span></button>
+          <input class="paint-file" type="file" accept="image/*" hidden>
+        </div>
+        <div class="paint-toolbar">
+          <div class="paint-tool-group" role="toolbar" aria-label="Paint tools">
+            <button type="button" class="paint-tool" data-tool="select" title="Select">▧<span>Select</span></button>
+            <button type="button" class="paint-tool active" data-tool="pencil" title="Pencil">✎<span>Pencil</span></button>
+            <button type="button" class="paint-tool" data-tool="brush" title="Brush">🖌<span>Brush</span></button>
+            <button type="button" class="paint-tool" data-tool="eraser" title="Eraser">▱<span>Eraser</span></button>
+            <button type="button" class="paint-tool" data-tool="fill" title="Fill">▨<span>Fill</span></button>
+            <button type="button" class="paint-tool" data-tool="picker" title="Color picker">◉<span>Color picker</span></button>
+            <button type="button" class="paint-tool" data-tool="text" title="Text">T<span>Text</span></button>
+          </div>
+          <span class="paint-divider"></span>
+          <div class="paint-tool-group" role="toolbar" aria-label="Shapes">
+            <button type="button" class="paint-tool" data-tool="line" title="Line">／<span>Line</span></button>
+            <button type="button" class="paint-tool" data-tool="rect" title="Rectangle">□<span>Rectangle</span></button>
+            <button type="button" class="paint-tool" data-tool="ellipse" title="Ellipse">◯<span>Ellipse</span></button>
+          </div>
+          <span class="paint-divider"></span>
+          <div class="paint-options">
+            <label>Size <select class="paint-size" aria-label="Brush size"><option value="1">1 px</option><option value="2" selected>2 px</option><option value="4">4 px</option><option value="8">8 px</option><option value="16">16 px</option><option value="32">32 px</option></select></label>
+            <label>Shape <select class="paint-shape" aria-label="Shape style"><option value="outline">Outline</option><option value="fill">Filled</option></select></label>
+          </div>
+          <div class="paint-colors">
+            <label class="paint-color-chip" title="Foreground color"><input class="paint-fg" type="color" value="#111827" aria-label="Foreground color"></label>
+            <button type="button" class="paint-swap" title="Swap colors">⇄</button>
+            <label class="paint-color-chip" title="Background color"><input class="paint-bg" type="color" value="#ffffff" aria-label="Background color"></label>
+          </div>
+        </div>
+        <div class="paint-palette" aria-label="Color palette"></div>
+        <div class="paint-workspace"><div class="paint-canvas-wrap"><canvas class="paint-canvas" width="1000" height="650" aria-label="Drawing canvas"></canvas><canvas class="paint-selection-canvas" width="1000" height="650" aria-hidden="true"></canvas></div></div>
+        <div class="paint-status"><span class="paint-dimensions">1000 × 650 px</span><span class="paint-hint"><span class="paint-hint-tool">Pencil</span> · <span class="paint-hint-detail">Right-click to use background color</span></span><span class="paint-zoom">100%</span></div>
+      `;
+
+      const canvas = paintView.querySelector('.paint-canvas');
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      const selectionCanvas = paintView.querySelector('.paint-selection-canvas');
+      const selectionCtx = selectionCanvas.getContext('2d');
+      const workspace = paintView.querySelector('.paint-workspace');
+      const fgInput = paintView.querySelector('.paint-fg');
+      const bgInput = paintView.querySelector('.paint-bg');
+      const sizeInput = paintView.querySelector('.paint-size');
+      const shapeInput = paintView.querySelector('.paint-shape');
+      const fileInput = paintView.querySelector('.paint-file');
+      const undoButton = paintView.querySelector('[data-action="undo"]');
+      const redoButton = paintView.querySelector('[data-action="redo"]');
+      const dimensionsLabel = paintView.querySelector('.paint-dimensions');
+      const hintLabel = paintView.querySelector('.paint-hint-tool');
+      const zoomLabel = paintView.querySelector('.paint-zoom');
+      const cropButton = paintView.querySelector('[data-action="crop"]');
+      const palette = ['#000000','#ffffff','#7f7f7f','#c3c3c3','#880015','#ed1c24','#ff7f27','#fff200','#22b14c','#00a2e8','#3f48cc','#a349a4','#b97a57','#ffaec9','#ffc90e','#efe4b0','#b5e61d','#99d9ea','#7092be','#c8bfe7','#6f3198','#d95763','#58b368','#3478bd'];
+      let activeTool = 'pencil';
+      let zoom = 1;
+      let drawing = false;
+      let startPoint = null;
+      let lastPoint = null;
+      let gestureColor = '#111827';
+      let initialPixels = null;
+      let history = [];
+      let historyIndex = -1;
+      let selection = null;
+
+      const validCanvasSize = (width, height) =>
+        Number.isInteger(width) && Number.isInteger(height) &&
+        width > 0 && height > 0 && width <= 5000 && height <= 5000 &&
+        width * height <= 4000000;
+      const setZoom = (value) => {
+        zoom = Math.max(0.25, Math.min(2, value));
+        canvas.style.width = `${Math.round(canvas.width * zoom)}px`;
+        canvas.style.height = `${Math.round(canvas.height * zoom)}px`;
+        selectionCanvas.style.width = canvas.style.width;
+        selectionCanvas.style.height = canvas.style.height;
+        zoomLabel.textContent = `${Math.round(zoom * 100)}%`;
+      };
+      const updateDimensions = () => {
+        if (selectionCanvas.width !== canvas.width) selectionCanvas.width = canvas.width;
+        if (selectionCanvas.height !== canvas.height) selectionCanvas.height = canvas.height;
+        dimensionsLabel.textContent = `${canvas.width} × ${canvas.height} px`;
+        setZoom(zoom);
+      };
+      const colorFor = (button) => button === 2 ? bgInput.value : fgInput.value;
+      const pointFor = (event) => {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: Math.max(0, Math.min(canvas.width - 0.001, (event.clientX - rect.left) * canvas.width / rect.width)),
+          y: Math.max(0, Math.min(canvas.height - 0.001, (event.clientY - rect.top) * canvas.height / rect.height))
+        };
+      };
+      const setHint = (toolName) => { hintLabel.textContent = toolName; };
+      const updateHistoryButtons = () => {
+        undoButton.disabled = historyIndex <= 0;
+        redoButton.disabled = historyIndex >= history.length - 1;
+      };
+      const saveHistory = () => {
+        const image = canvas.toDataURL('image/png');
+        if (history[historyIndex] && history[historyIndex].image === image) return;
+        history = history.slice(0, historyIndex + 1);
+        history.push({ image, width: canvas.width, height: canvas.height });
+        const historyLimit = Math.max(2, Math.min(20, Math.floor(32000000 / (canvas.width * canvas.height * 4))));
+        while (history.length > historyLimit) history.shift();
+        historyIndex = history.length - 1;
+        updateHistoryButtons();
+      };
+      const restoreHistory = (index) => {
+        const state = history[index];
+        if (!state) return;
+        const image = new Image();
+        image.onload = () => {
+          canvas.width = state.width;
+          canvas.height = state.height;
+          ctx.drawImage(image, 0, 0);
+          historyIndex = index;
+          setZoom(zoom);
+          updateDimensions();
+          updateHistoryButtons();
+        };
+        image.onerror = () => alert(t('Could not restore this drawing state.'));
+        image.src = state.image;
+      };
+      const paintBackground = (color) => {
+        ctx.save();
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.restore();
+      };
+      const updateSelection = (from, to) => {
+        selection = {
+          x: Math.min(from.x, to.x),
+          y: Math.min(from.y, to.y),
+          width: Math.abs(to.x - from.x),
+          height: Math.abs(to.y - from.y)
+        };
+        selectionCtx.clearRect(0, 0, selectionCanvas.width, selectionCanvas.height);
+        selectionCtx.save();
+        selectionCtx.setLineDash([6, 4]);
+        selectionCtx.lineWidth = 1;
+        selectionCtx.strokeStyle = '#ffffff';
+        selectionCtx.strokeRect(selection.x + 0.5, selection.y + 0.5, selection.width, selection.height);
+        selectionCtx.setLineDash([6, 4]);
+        selectionCtx.lineDashOffset = 6;
+        selectionCtx.strokeStyle = '#202631';
+        selectionCtx.strokeRect(selection.x + 0.5, selection.y + 0.5, selection.width, selection.height);
+        selectionCtx.restore();
+        cropButton.disabled = selection.width < 1 || selection.height < 1;
+      };
+      const clearSelection = () => {
+        selection = null;
+        selectionCtx.clearRect(0, 0, selectionCanvas.width, selectionCanvas.height);
+        cropButton.disabled = true;
+      };
+      const selectTool = (tool) => {
+        activeTool = tool;
+        paintView.querySelectorAll('.paint-tool').forEach(button => button.classList.toggle('active', button.dataset.tool === tool));
+        const labels = { select:'Select', pencil:'Pencil', brush:'Brush', eraser:'Eraser', fill:'Fill', picker:'Color picker', text:'Text', line:'Line', rect:'Rectangle', ellipse:'Ellipse' };
+        setHint(labels[tool]);
+      };
+      const drawShape = (from, to, color) => {
+        const width = to.x - from.x;
+        const height = to.y - from.y;
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = Number(sizeInput.value);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        if (activeTool === 'line') {
+          ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.lineTo(to.x, to.y); ctx.stroke();
+        } else if (activeTool === 'rect') {
+          if (shapeInput.value === 'fill') ctx.fillRect(from.x, from.y, width, height);
+          else ctx.strokeRect(from.x, from.y, width, height);
+        } else if (activeTool === 'ellipse') {
+          ctx.beginPath();
+          ctx.ellipse(from.x + width / 2, from.y + height / 2, Math.abs(width / 2), Math.abs(height / 2), 0, 0, Math.PI * 2);
+          if (shapeInput.value === 'fill') ctx.fill(); else ctx.stroke();
+        }
+        ctx.restore();
+      };
+      const floodFill = (x, y, color) => {
+        const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const data = image.data;
+        const start = (y * canvas.width + x) * 4;
+        const target = [data[start], data[start + 1], data[start + 2], data[start + 3]];
+        const fill = [parseInt(color.slice(1, 3), 16), parseInt(color.slice(3, 5), 16), parseInt(color.slice(5, 7), 16), 255];
+        if (target.every((value, i) => value === fill[i])) return false;
+        const matches = (offset) => data[offset + 3] === target[3] && Math.abs(data[offset] - target[0]) < 24 && Math.abs(data[offset + 1] - target[1]) < 24 && Math.abs(data[offset + 2] - target[2]) < 24;
+        const stack = [[x, y]];
+        while (stack.length) {
+          const [sx, sy] = stack.pop();
+          let px = sx;
+          let offset = (sy * canvas.width + px) * 4;
+          while (px >= 0 && matches(offset)) { px--; offset -= 4; }
+          px++;
+          offset += 4;
+          let reachUp = false;
+          let reachDown = false;
+          for (; px < canvas.width && matches(offset); px++, offset += 4) {
+            data[offset] = fill[0]; data[offset + 1] = fill[1]; data[offset + 2] = fill[2]; data[offset + 3] = fill[3];
+            if (sy > 0) {
+              const above = offset - canvas.width * 4;
+              if (matches(above)) { if (!reachUp) stack.push([px, sy - 1]); reachUp = true; } else reachUp = false;
+            }
+            if (sy < canvas.height - 1) {
+              const below = offset + canvas.width * 4;
+              if (matches(below)) { if (!reachDown) stack.push([px, sy + 1]); reachDown = true; } else reachDown = false;
+            }
+          }
+        }
+        ctx.putImageData(image, 0, 0);
+        return true;
+      };
+
+      palette.forEach(color => {
+        const swatch = document.createElement('button');
+        swatch.type = 'button';
+        swatch.className = 'paint-swatch';
+        swatch.style.backgroundColor = color;
+        swatch.title = color;
+        swatch.setAttribute('aria-label', 'Palette color');
+        swatch.addEventListener('click', () => { fgInput.value = color; });
+        swatch.addEventListener('contextmenu', event => { event.preventDefault(); bgInput.value = color; });
+        paintView.querySelector('.paint-palette').appendChild(swatch);
+      });
+
+      paintView.querySelectorAll('.paint-tool').forEach(button => button.addEventListener('click', () => selectTool(button.dataset.tool)));
+      paintView.querySelector('.paint-swap').addEventListener('click', () => {
+        const color = fgInput.value; fgInput.value = bgInput.value; bgInput.value = color;
+      });
+      paintView.querySelector('[data-action="undo"]').addEventListener('click', () => restoreHistory(historyIndex - 1));
+      paintView.querySelector('[data-action="redo"]').addEventListener('click', () => restoreHistory(historyIndex + 1));
+      paintView.querySelector('[data-action="new"]').addEventListener('click', () => {
+        const widthValue = prompt(t('Canvas width in pixels:'), String(canvas.width));
+        if (widthValue === null) return;
+        const heightValue = prompt(t('Canvas height in pixels:'), String(canvas.height));
+        if (heightValue === null) return;
+        const width = Number(widthValue);
+        const height = Number(heightValue);
+        if (!validCanvasSize(width, height)) { alert(t('Canvas dimensions must be positive, no larger than 5000 pixels per side, and under 4 million total pixels.')); return; }
+        canvas.width = width; canvas.height = height;
+        clearSelection();
+        paintBackground(bgInput.value);
+        history = []; historyIndex = -1; saveHistory(); setZoom(zoom); updateDimensions();
+      });
+      paintView.querySelector('[data-action="clear"]').addEventListener('click', () => {
+        paintBackground(bgInput.value); clearSelection(); saveHistory();
+      });
+      cropButton.addEventListener('click', () => {
+        if (!selection || selection.width < 1 || selection.height < 1) return;
+        const x = Math.floor(selection.x);
+        const y = Math.floor(selection.y);
+        const width = Math.min(canvas.width - x, Math.ceil(selection.width));
+        const height = Math.min(canvas.height - y, Math.ceil(selection.height));
+        if (!validCanvasSize(width, height)) { alert(t('The selected crop is too large.')); return; }
+        const copy = document.createElement('canvas');
+        copy.width = width; copy.height = height;
+        copy.getContext('2d').drawImage(canvas, x, y, width, height, 0, 0, width, height);
+        canvas.width = width; canvas.height = height;
+        ctx.drawImage(copy, 0, 0);
+        updateDimensions(); clearSelection(); saveHistory();
+      });
+      paintView.querySelector('[data-action="resize"]').addEventListener('click', () => {
+        const widthValue = prompt(t('New image width in pixels (1–5000):'), String(canvas.width));
+        if (widthValue === null) return;
+        const heightValue = prompt(t('New image height in pixels (1–5000):'), String(canvas.height));
+        if (heightValue === null) return;
+        const width = Number(widthValue);
+        const height = Number(heightValue);
+        if (!validCanvasSize(width, height)) { alert(t('Image dimensions must be positive, no larger than 5000 pixels per side, and under 4 million total pixels.')); return; }
+        const copy = document.createElement('canvas');
+        copy.width = canvas.width; copy.height = canvas.height;
+        copy.getContext('2d').drawImage(canvas, 0, 0);
+        canvas.width = width; canvas.height = height;
+        ctx.drawImage(copy, 0, 0, width, height);
+        clearSelection(); saveHistory(); updateDimensions();
+      });
+      paintView.querySelector('[data-action="rotate"]').addEventListener('click', () => {
+        const copy = document.createElement('canvas');
+        copy.width = canvas.width; copy.height = canvas.height;
+        copy.getContext('2d').drawImage(canvas, 0, 0);
+        canvas.width = copy.height; canvas.height = copy.width;
+        ctx.save(); ctx.translate(canvas.width, 0); ctx.rotate(Math.PI / 2); ctx.drawImage(copy, 0, 0); ctx.restore();
+        clearSelection(); saveHistory(); updateDimensions();
+      });
+      paintView.querySelector('[data-action="flip-horizontal"]').addEventListener('click', () => {
+        const copy = document.createElement('canvas');
+        copy.width = canvas.width; copy.height = canvas.height;
+        copy.getContext('2d').drawImage(canvas, 0, 0);
+        ctx.save(); ctx.translate(canvas.width, 0); ctx.scale(-1, 1); ctx.drawImage(copy, 0, 0); ctx.restore();
+        clearSelection(); saveHistory();
+      });
+      paintView.querySelector('[data-action="flip-vertical"]').addEventListener('click', () => {
+        const copy = document.createElement('canvas');
+        copy.width = canvas.width; copy.height = canvas.height;
+        copy.getContext('2d').drawImage(canvas, 0, 0);
+        ctx.save(); ctx.translate(0, canvas.height); ctx.scale(1, -1); ctx.drawImage(copy, 0, 0); ctx.restore();
+        clearSelection(); saveHistory();
+      });
+      paintView.querySelector('[data-action="open"]').addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', () => {
+        const file = fileInput.files && fileInput.files[0];
+        if (!file) return;
+        const image = new Image();
+        const imageUrl = URL.createObjectURL(file);
+        image.onload = () => {
+          URL.revokeObjectURL(imageUrl);
+          if (!validCanvasSize(image.naturalWidth, image.naturalHeight)) { alert(t('Images must be no larger than 5000 pixels per side or 4 million total pixels.')); fileInput.value = ''; return; }
+          canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
+          paintBackground('#ffffff');
+          ctx.drawImage(image, 0, 0);
+          clearSelection(); history = []; historyIndex = -1; saveHistory(); updateDimensions();
+          fileInput.value = '';
+        };
+        image.onerror = () => { URL.revokeObjectURL(imageUrl); alert(t('This image could not be opened.')); fileInput.value = ''; };
+        image.src = imageUrl;
+      });
+      paintView.querySelector('[data-action="save"]').addEventListener('click', () => {
+        try {
+          canvas.toBlob(blob => {
+            if (!blob) { alert(t('The drawing could not be exported.')); return; }
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url; link.download = 'my-painting.png'; link.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+          }, 'image/png');
+        } catch (error) {
+          alert(`${t('Could not save this image')}: ${error.message}`);
+        }
+      });
+      canvas.addEventListener('contextmenu', event => event.preventDefault());
+      canvas.addEventListener('pointerdown', event => {
+        if (event.button !== 0 && event.button !== 2) return;
+        event.preventDefault();
+        paintView.focus();
+        const point = pointFor(event);
+        const color = colorFor(event.button);
+        if (activeTool === 'select') {
+          drawing = true;
+          startPoint = point;
+          updateSelection(point, point);
+          if (canvas.setPointerCapture) canvas.setPointerCapture(event.pointerId);
+          return;
+        }
+        if (activeTool === 'picker') {
+          const pixel = ctx.getImageData(Math.floor(point.x), Math.floor(point.y), 1, 1).data;
+          fgInput.value = '#' + [...pixel].slice(0, 3).map(value => value.toString(16).padStart(2, '0')).join('');
+          return;
+        }
+        if (activeTool === 'fill') {
+          if (floodFill(Math.floor(point.x), Math.floor(point.y), color)) saveHistory();
+          return;
+        }
+        if (activeTool === 'text') {
+          const text = prompt(t('Enter text to place on the canvas:'));
+          if (text) {
+            ctx.save(); ctx.fillStyle = color; ctx.font = `${Math.max(14, Number(sizeInput.value) * 6)}px Arial`; ctx.textBaseline = 'top'; ctx.fillText(text, point.x, point.y); ctx.restore(); saveHistory();
+          }
+          return;
+        }
+        drawing = true;
+        startPoint = point;
+        lastPoint = point;
+        gestureColor = activeTool === 'eraser' ? bgInput.value : color;
+        initialPixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        if (canvas.setPointerCapture) canvas.setPointerCapture(event.pointerId);
+        if (activeTool === 'pencil' || activeTool === 'brush' || activeTool === 'eraser') {
+          ctx.beginPath(); ctx.moveTo(point.x, point.y); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+          ctx.strokeStyle = gestureColor; ctx.lineWidth = activeTool === 'pencil' ? 1 : Number(sizeInput.value); ctx.lineTo(point.x + 0.01, point.y + 0.01); ctx.stroke();
+        }
+      });
+      canvas.addEventListener('pointermove', event => {
+        if (!drawing) return;
+        const point = pointFor(event);
+        if (activeTool === 'select') {
+          updateSelection(startPoint, point);
+        } else if (activeTool === 'pencil' || activeTool === 'brush' || activeTool === 'eraser') {
+          ctx.strokeStyle = gestureColor; ctx.lineWidth = activeTool === 'pencil' ? 1 : Number(sizeInput.value);
+          ctx.beginPath(); ctx.moveTo(lastPoint.x, lastPoint.y); ctx.lineTo(point.x, point.y); ctx.stroke();
+          lastPoint = point;
+        } else {
+          ctx.putImageData(initialPixels, 0, 0);
+          drawShape(startPoint, point, gestureColor);
+        }
+      });
+      const finishDrawing = (event) => {
+        if (!drawing) return;
+        if (activeTool === 'select') {
+          if (event) updateSelection(startPoint, pointFor(event));
+          drawing = false;
+          return;
+        }
+        if (event && ['line', 'rect', 'ellipse'].includes(activeTool)) {
+          ctx.putImageData(initialPixels, 0, 0);
+          drawShape(startPoint, pointFor(event), gestureColor);
+        }
+        drawing = false; initialPixels = null; saveHistory();
+      };
+      canvas.addEventListener('pointerup', finishDrawing);
+      canvas.addEventListener('pointercancel', finishDrawing);
+      paintView.addEventListener('keydown', event => {
+        const key = event.key.toLowerCase();
+        if ((event.ctrlKey || event.metaKey) && key === 'z') { event.preventDefault(); restoreHistory(historyIndex - 1); return; }
+        if ((event.ctrlKey || event.metaKey) && (key === 'y' || (event.shiftKey && key === 'z'))) { event.preventDefault(); restoreHistory(historyIndex + 1); return; }
+        if ((event.ctrlKey || event.metaKey) && key === 's') { event.preventDefault(); paintView.querySelector('[data-action="save"]').click(); return; }
+        if ((event.ctrlKey || event.metaKey) && key === 'o') { event.preventDefault(); fileInput.click(); return; }
+        if (event.ctrlKey || event.metaKey || event.target.matches('input,select,textarea')) return;
+        const tools = { m:'select', p:'pencil', b:'brush', e:'eraser', g:'fill', i:'picker', t:'text', l:'line', r:'rect', o:'ellipse' };
+        if (tools[key]) selectTool(tools[key]);
+        else if (key === '+' || key === '=') setZoom(zoom + 0.1);
+        else if (key === '-') setZoom(zoom - 0.1);
+      });
+      workspace.addEventListener('wheel', event => {
+        if (!event.ctrlKey) return;
+        event.preventDefault();
+        setZoom(zoom + (event.deltaY < 0 ? 0.1 : -0.1));
+      }, { passive: false });
+
+      paintBackground('#ffffff');
+      saveHistory();
+      setZoom(zoom);
+      const desktop = document.getElementById('desktop');
+      const windowWidth = Math.min(1100, Math.max(480, desktop.clientWidth - 48));
+      const windowHeight = Math.min(780, Math.max(380, desktop.clientHeight - 32));
+      const winId = openWindow('Paint', paintView);
+      const paintWindow = document.getElementById(winId);
+      paintWindow.style.width = `${windowWidth}px`;
+      paintWindow.style.height = `${windowHeight}px`;
+      paintWindow.style.left = `${Math.max(0, (desktop.clientWidth - windowWidth) / 2)}px`;
+      paintWindow.style.top = `${Math.max(0, (desktop.clientHeight - windowHeight) / 2)}px`;
     }
 
     function openAudacityApp() {
