@@ -2,10 +2,12 @@
 //
 // Two ways, in order of preference:
 //
-//   1. The Apps Script web app that already serves the boost codes. It runs as
-//      the owner's Google account, so the mail leaves from that Gmail address
-//      and no new service or domain is needed. Needs the `sendcode` block in
-//      google/apps-script.gs (SHEET_WEBAPP_URL + SHEET_TOKEN are already set).
+//   1. An Apps Script web app (MAIL_WEBAPP_URL + MAIL_TOKEN). It runs as the
+//      Google account that owns the script, so the mail leaves from that Gmail
+//      address and no new service or domain is needed. google/code-mail-script.gs
+//      is the standalone script for a separate account. SHEET_WEBAPP_URL and
+//      SHEET_TOKEN still work as a fallback, so the sendcode block in the boost
+//      script can also answer.
 //
 //   2. Resend, when RESEND_API_KEY and MAIL_FROM are set. One HTTPS call, and
 //      the sender must be a verified domain there.
@@ -15,11 +17,17 @@
 const RESEND_URL = 'https://api.resend.com/emails';
 const MINUTES = 10;
 
+// The code script can be its own web app, away from the boost sheet.
+function scriptUrl() {
+  return process.env.MAIL_WEBAPP_URL || process.env.SHEET_WEBAPP_URL;
+}
+
+function scriptToken() {
+  return process.env.MAIL_TOKEN || process.env.SHEET_TOKEN;
+}
+
 export function mailReady() {
-  return (
-    Boolean(process.env.RESEND_API_KEY && process.env.MAIL_FROM) ||
-    Boolean(process.env.SHEET_WEBAPP_URL && process.env.SHEET_TOKEN)
-  );
+  return Boolean(process.env.RESEND_API_KEY && process.env.MAIL_FROM) || Boolean(scriptUrl() && scriptToken());
 }
 
 async function sendViaResend(to, code) {
@@ -54,11 +62,11 @@ async function sendViaResend(to, code) {
 }
 
 async function sendViaAppsScript(to, code) {
-  const r = await fetch(process.env.SHEET_WEBAPP_URL, {
+  const r = await fetch(scriptUrl(), {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
-      token: process.env.SHEET_TOKEN,
+      token: scriptToken(),
       action: 'sendcode',
       to,
       code,
@@ -94,7 +102,9 @@ async function sendViaAppsScript(to, code) {
   const map = {
     'unknown action':
       'The Apps Script does not send codes yet. Add the sendcode block from google/apps-script.gs and redeploy it.',
-    unauthorized: 'SHEET_TOKEN does not match the TOKEN in the Apps Script.',
+    unauthorized: 'MAIL_TOKEN does not match the TOKEN in the Apps Script.',
+    'too soon': 'A code went to this address less than a minute ago. Wait a moment.',
+    quota: 'The mail account has used its mail for today. Try again tomorrow.',
     missing: 'The mail script was given an address or a code it could not read.',
   };
   return { ok: false, error: map[data.error] || String(data.error || 'The mail script refused the message.') };
@@ -102,7 +112,7 @@ async function sendViaAppsScript(to, code) {
 
 export async function sendCode(to, code) {
   if (process.env.RESEND_API_KEY && process.env.MAIL_FROM) return sendViaResend(to, code);
-  if (process.env.SHEET_WEBAPP_URL && process.env.SHEET_TOKEN) return sendViaAppsScript(to, code);
+  if (scriptUrl() && scriptToken()) return sendViaAppsScript(to, code);
   return {
     ok: false,
     error: 'No mail sender is set up: add the sendcode block to the Apps Script, or set RESEND_API_KEY and MAIL_FROM.',
