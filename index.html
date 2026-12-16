@@ -3225,6 +3225,7 @@ function generateFingerprint() {
     </div>
 </div>
 
+<script src="./games/gn-games.js"></script>
 <script>
     // ===== SECURE API PROXY =====
     // Real API keys (YouTube, TMDB) live only in Vercel's Environment
@@ -4549,7 +4550,9 @@ function generateFingerprint() {
             'retrobowl': "Retro Bowl",
             'apricity-eagler': "Minecraft 1.12 · Apricity",
         };
-        openGameFullscreen(src, names[id] || id);
+        let listEntry = null;
+        try { listEntry = GAMES_LIST.find(function (g) { return g.id === id; }); } catch (e) {}
+        openGameFullscreen(src, names[id] || (listEntry && listEntry.name) || id);
     }
 
     // ── Master games list ──
@@ -4598,6 +4601,11 @@ function generateFingerprint() {
         { id: 'gta5',      name: 'GTA V', icon: 'directions_car',           src: './games/gta5/index.html', placeholder: false },
         { id: 'retrobowl',      name: 'Retro Bowl', icon: 'sports_football',           src: './games/retrobowl.html', placeholder: false },
     ];
+
+    // Every GN Math game from games/gn-games.js opens directly in the Games tab.
+    if (Array.isArray(window.GN_MATH_GAMES)) {
+        window.GN_MATH_GAMES.forEach(function (game) { GAMES_LIST.push(game); });
+    }
 
     // ===== INTERFACE LANGUAGE =====
     // Only the strings tagged with data-i18n / data-i18n-ph in the markup are
