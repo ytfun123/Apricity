@@ -11,6 +11,8 @@
   const MARKER_KEY = '__apricity_acct_sync';
   const MAX_BYTES = 280 * 1024;
   const POLL_MS = 5000;
+  const SLOW_POLL_MS = 5 * 60 * 1000;
+  const SLOW_KEY = 'apricity-account-sync-5min';
   const RELOAD_KEY = '__apricity_acct_restored';
 
   const state = {
@@ -148,11 +150,19 @@
     notify();
   }
 
+  function pollMs() {
+    try {
+      return localStorage.getItem(SLOW_KEY) === '1' ? SLOW_POLL_MS : POLL_MS;
+    } catch (e) {
+      return POLL_MS;
+    }
+  }
+
   function startPolling() {
     stopPolling();
     state.timer = setInterval(() => {
       if (state.signedIn && document.visibilityState !== 'hidden') push(false);
-    }, POLL_MS);
+    }, pollMs());
   }
 
   function stopPolling() {
@@ -274,6 +284,19 @@
 
     state.listeners.add(paint);
     paint(state);
+
+    const sync5 = $('acctSync5');
+    if (sync5) {
+      try { sync5.checked = localStorage.getItem(SLOW_KEY) === '1'; } catch (e) {}
+      sync5.addEventListener('change', () => {
+        try { localStorage.setItem(SLOW_KEY, sync5.checked ? '1' : '0'); } catch (e) {}
+        if (state.signedIn) {
+          startPolling();
+          push(false);
+        }
+        setNote(sync5.checked ? 'Auto-sync is now every 5 minutes.' : 'Auto-sync is now live.', true);
+      });
+    }
 
     const methodUser = $('acctMethodUser');
     const methodEmail = $('acctMethodEmail');
