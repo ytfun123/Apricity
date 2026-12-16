@@ -2114,6 +2114,9 @@ function generateFingerprint() {
     <div class="icon-btn" onclick="openModal('settings')" title="Settings">
         <span class="material-symbols-outlined" style="font-size:20px;">settings</span>
     </div>
+    <div class="icon-btn" onclick="openModal('account')" title="Account">
+        <span class="material-symbols-outlined" style="font-size:20px;">account_circle</span>
+    </div>
 </div>
 
 <!-- Compact menu button (non-home pages) -->
@@ -2136,6 +2139,9 @@ function generateFingerprint() {
     <div class="page-menu-item" onclick="openModal('settings');closePageMenu()">
         <span class="material-symbols-outlined" style="font-size:18px;">settings</span> Settings
     </div>
+    <div class="page-menu-item" onclick="openModal('account');closePageMenu()">
+        <span class="material-symbols-outlined" style="font-size:18px;">account_circle</span> Account
+    </div>
 </div>
 
 <!-- Combined Modal -->
@@ -2147,6 +2153,7 @@ function generateFingerprint() {
             <button class="modal-tab active" id="tab-themes" onclick="switchTab('themes')"><span data-i18n="tab.themes">Themes</span></button>
             <button class="modal-tab" id="tab-backgrounds" onclick="switchTab('backgrounds')"><span data-i18n="tab.backgrounds">Backgrounds</span></button>
             <button class="modal-tab" id="tab-settings" onclick="switchTab('settings')"><span data-i18n="tab.settings">Settings</span></button>
+            <button class="modal-tab" id="tab-account" onclick="switchTab('account')">Account</button>
         </div>
 
         <!-- THEMES TAB -->
@@ -2546,6 +2553,36 @@ function generateFingerprint() {
                         <span class="toggle-slider"></span>
                     </label>
                 </div>
+            </div>
+        </div>
+
+        <!-- ACCOUNT TAB -->
+        <div class="modal-tab-content" id="content-account">
+            <div class="settings-section">
+                <div class="settings-section-title">Apricity Account</div>
+                <div style="font-size:13px;line-height:1.55;color:var(--md-sys-color-on-surface-variant);margin-bottom:14px;">
+                    Sign in with your email to save your games, apps, cookies and settings to your account. Open Apricity on another link and sign in to get everything back.
+                </div>
+                <div id="acctSignedOut">
+                    <div style="display:flex;gap:8px;margin-bottom:10px;">
+                        <input type="email" id="acctEmail" class="bg-custom-input" placeholder="you@example.com" autocomplete="email" style="flex:1;margin-top:0;" />
+                        <button class="home-btn" id="acctSend" style="padding:10px 16px;font-size:13px;white-space:nowrap;">Send code</button>
+                    </div>
+                    <div id="acctCodeWrap" style="display:none;gap:8px;margin-bottom:10px;">
+                        <input type="text" id="acctCode" class="bg-custom-input" inputmode="numeric" maxlength="6" placeholder="6-digit code" autocomplete="one-time-code" style="flex:1;margin-top:0;letter-spacing:0.15em;text-align:center;" />
+                        <button class="home-btn" id="acctVerify" style="padding:10px 16px;font-size:13px;white-space:nowrap;">Sign in / Create</button>
+                    </div>
+                    <div style="font-size:11.5px;line-height:1.5;color:var(--md-sys-color-on-surface-variant);">First time? The same form creates your account. We email you a six-digit code — no password to remember.</div>
+                </div>
+                <div id="acctSigned" style="display:none;">
+                    <div style="font-size:13.5px;margin-bottom:6px;">Signed in as <b id="acctWho"></b></div>
+                    <div id="acctStatus" style="font-size:12px;color:var(--md-sys-color-on-surface-variant);margin-bottom:12px;"></div>
+                    <div style="display:flex;gap:8px;">
+                        <button class="home-btn" id="acctSyncNow" style="padding:10px 16px;font-size:13px;">Sync now</button>
+                        <button class="home-btn" id="acctSignOut" style="padding:10px 16px;font-size:13px;">Sign out</button>
+                    </div>
+                </div>
+                <div id="acctNote" style="display:none;font-size:12.5px;margin-top:10px;line-height:1.5;"></div>
             </div>
         </div>
 
@@ -3224,7 +3261,9 @@ function generateFingerprint() {
 
     // ===== MODAL SYSTEM =====
     function openModal(tab) {
-        document.getElementById('modalOverlay').style.display = 'flex';
+        const overlayEl = document.getElementById('modalOverlay');
+        overlayEl.style.display = 'flex';
+        overlayEl.style.zIndex = '1000000';
         switchTab(tab);
         renderLangFormQr();
     }
@@ -3296,7 +3335,7 @@ function generateFingerprint() {
     loadUpdateLog();
 
     function switchTab(tab) {
-        ['themes','backgrounds','settings'].forEach(t => {
+        ['themes','backgrounds','settings','account'].forEach(t => {
             document.getElementById('tab-' + t).classList.toggle('active', t === tab);
             document.getElementById('content-' + t).classList.toggle('active', t === tab);
         });
@@ -6884,6 +6923,7 @@ function generateFingerprint() {
                     style="width:100%;padding:13px 16px;border-radius:14px;border:1.5px solid var(--yt-border2);background:var(--md-sys-color-surface-container-low);color:var(--md-sys-color-on-surface);font-family:var(--font-ui);font-size:14.5px;outline:none;box-sizing:border-box;transition:border-color 0.2s;text-align:center;letter-spacing:0.04em;" />
                 <div id="activation-error" style="color:#f28b82;font-size:12.5px;margin-top:8px;opacity:0;transition:opacity 0.2s;min-height:18px;">Invalid activation key. Please try again.</div>
                 <button id="activation-submit-btn" style="width:100%;margin-top:14px;padding:13px;border-radius:14px;border:none;background:var(--md-sys-color-primary);color:var(--md-sys-color-on-primary);font-family:var(--font-ui);font-size:15px;font-weight:600;cursor:pointer;transition:opacity 0.15s;">Activate →</button>
+                <button id="activation-account-btn" style="width:100%;margin-top:10px;padding:11px;border-radius:14px;border:1.5px solid var(--yt-border2);background:transparent;color:var(--md-sys-color-on-surface);font-family:var(--font-ui);font-size:13px;font-weight:600;cursor:pointer;">Sign in with Apricity Account</button>
                 <div id="activation-loading" style="margin-top:12px;font-size:12.5px;color:var(--md-sys-color-on-surface-variant);display:none;">Checking key…</div>
                 <div style="margin-top:16px;font-size:11px;color:var(--md-sys-color-on-surface-variant);line-height:1.6;border-top:1px solid var(--yt-border2);padding-top:14px;text-align:center;">By using Apricity, you agree to data collection (it makes custom device IDs for every device, visit history, and from what link Apricity was accessed). We do not collect other sensitive information, such as IP Addresses. Users who violate rules may be blacklisted. </div>
             </div>`;
@@ -6892,6 +6932,7 @@ function generateFingerprint() {
         document.getElementById('activation-key-input').addEventListener('keydown', e => { if (e.key === 'Enter') submitActivationKey(); });
         document.getElementById('activation-key-input').addEventListener('input', () => { document.getElementById('activation-error').style.opacity = '0'; });
         document.getElementById('activation-submit-btn').addEventListener('click', submitActivationKey);
+        document.getElementById('activation-account-btn').addEventListener('click', () => openModal('account'));
         document.getElementById('activation-submit-btn').addEventListener('mouseover', function(){ this.style.opacity='0.88'; });
         document.getElementById('activation-submit-btn').addEventListener('mouseout', function(){ this.style.opacity='1'; });
         setTimeout(() => document.getElementById('activation-key-input').focus(), 50);
@@ -8773,6 +8814,7 @@ function generateFingerprint() {
     });
 })();
 </script>
+<script src="system/account-sync.js"></script>
 
 </body>
 </html>

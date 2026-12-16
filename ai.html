@@ -9,6 +9,40 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <script>
+  // Same browser fingerprint index.html uses for the Apricity blacklist.
+  function generateFingerprint() {
+    try {
+      const parts = [];
+      parts.push(navigator.userAgent || '');
+      parts.push(navigator.language || '');
+      parts.push(String(screen.width) + 'x' + String(screen.height));
+      parts.push(String(screen.colorDepth || ''));
+      parts.push(Intl.DateTimeFormat().resolvedOptions().timeZone || '');
+      parts.push(String(navigator.hardwareConcurrency || ''));
+      parts.push(String(navigator.deviceMemory || ''));
+      parts.push(navigator.platform || '');
+      try {
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        ctx.textBaseline = 'top';
+        ctx.font = '14px Arial';
+        ctx.fillText('Apricity-fp', 2, 2);
+        parts.push(canvas.toDataURL());
+      } catch (e) { parts.push('no-canvas'); }
+      try {
+        const gl = document.createElement('canvas').getContext('webgl');
+        const dbgInfo = gl.getExtension('WEBGL_debug_renderer_info');
+        if (dbgInfo) parts.push(gl.getParameter(dbgInfo.UNMASKED_RENDERER_WEBGL));
+      } catch (e) { parts.push('no-webgl'); }
+      const raw = parts.join('|||');
+      let hash = 5381;
+      for (let i = 0; i < raw.length; i++) {
+        hash = ((hash << 5) + hash) + raw.charCodeAt(i);
+        hash = hash & hash;
+      }
+      return 'fp_' + Math.abs(hash).toString(36);
+    } catch (e) { return 'fp_unknown'; }
+  }
   // Same key index.html writes, so the assistant opens in whatever theme the
   // visitor picked. Runs before the stylesheet paints, so there is no flash.
   try {
@@ -2024,7 +2058,7 @@
     const code = codeInput.value.trim();
     if (!code) return;
     redeemBtn.disabled = true;
-    const { ok, data } = await postBoost({ code, speedPref: Number(speed.value) / 100 });
+    const { ok, data } = await postBoost({ code, speedPref: Number(speed.value) / 100, fp: generateFingerprint() });
     redeemBtn.disabled = false;
     if (ok) {
       const how = data.daysLeft === -1 ? 'never expires' : 'active for ' + data.daysLeft + ' days';

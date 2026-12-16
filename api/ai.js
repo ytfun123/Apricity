@@ -157,7 +157,7 @@ async function redeemViaSheet(res, base, body, id) {
   const lookup = await fetch(url, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ token, action: 'redeem', hash, uid: id.uid }),
+    body: JSON.stringify({ token, action: 'redeem', hash, uid: id.uid, fp: String(body.fp || '').slice(0, 80) }),
   }).catch(() => null);
 
   if (!lookup) return res.status(503).json({ error: 'The code list is unreachable right now.' });

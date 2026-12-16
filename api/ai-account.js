@@ -39,6 +39,7 @@ const RESEND_WAIT_MS = 60_000;
 const MAX_ATTEMPTS = 6;
 const MAX_CHATS = 40;
 const MAX_CHAT_BYTES = 900 * 1024;
+const MAX_SITE_DATA_BYTES = 300 * 1024;
 const EMAIL_RE = /^[^@\s]+@[^@\s.]+\.[a-z]{2,}$/i;
 
 const fail = (res, status, error) => res.status(status).json({ error });
@@ -150,6 +151,37 @@ function trimChats(list) {
 
   while (out.length && Buffer.byteLength(JSON.stringify(out)) > MAX_CHAT_BYTES) out.pop();
   return out;
+}
+
+// Everything a visitor's browser keeps for the site: localStorage entries and
+// readable cookies. Game progress, app settings and preferences live there, so
+// saving them to the account makes them follow the person to another link.
+function cleanSiteData(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const localIn = raw.local && typeof raw.local === 'object' && !Array.isArray(raw.local) ? raw.local : {};
+  const local = {};
+  for (const [k, v] of Object.entries(localIn)) {
+    if (typeof k !== 'string' || !k || k.length > 200) continue;
+    if (typeof v !== 'string' || v.length > 150_000) continue;
+    local[k] = v;
+  }
+  const cookies = [];
+  for (const c of Array.isArray(raw.cookies) ? raw.cookies.slice(0, 150) : []) {
+    if (!c || typeof c !== 'object') continue;
+    const name = String(c.name || '').trim();
+    const value = String(c.value == null ? '' : c.value);
+    if (!name || name.length > 100 || /[;\s]/.test(name) || value.length > 3000) continue;
+    cookies.push({ name, value });
+  }
+  const snap = { local, cookies };
+  const size = () => JSON.stringify(snap).length;
+  const keys = Object.keys(local).sort((a, b) => local[b].length - local[a].length);
+  while (keys.length && (size() > MAX_SITE_DATA_BYTES || keys.length > 350)) {
+    delete local[keys.shift()];
+  }
+  while (cookies.length && size() > MAX_SITE_DATA_BYTES) cookies.pop();
+  if (size() > MAX_SITE_DATA_BYTES) return null;
+  return snap;
 }
 
 async function handleStart(res, sb, body) {
@@ -318,6 +350,36 @@ export default async function handler(req, res) {
     if (error) return fail(res, 500, 'Could not save the chats: ' + error.message);
 
     return res.status(200).json({ ok: true, chats: chats.length });
+  }
+
+  // Site data (localStorage + readable cookies) saved under the account.
+  if (action === 'data' && req.method === 'GET') {
+    const account = await currentAccount(sb, req);
+    if (!account) return fail(res, 401, 'Sign in first.');
+    const { data: row } = await sb
+      .from('ai_site_data')
+      .select('data, updated_at')
+      .eq('account_id', account.id)
+      .maybeSingle();
+    return res.status(200).json({
+      ok: true,
+      email: account.email,
+      data: row ? row.data : null,
+      updatedAt: row ? row.updated_at : null,
+    });
+  }
+
+  if (action === 'data' && req.method === 'POST') {
+    const account = await currentAccount(sb, req);
+    if (!account) return fail(res, 401, 'Sign in first.');
+    const snapshot = cleanSiteData(body.data);
+    if (!snapshot) return fail(res, 400, 'That data is too big or not valid.');
+    const now = new Date().toISOString();
+    const { error } = await sb
+      .from('ai_site_data')
+      .upsert({ account_id: account.id, data: snapshot, updated_at: now }, { onConflict: 'account_id' });
+    if (error) return fail(res, 500, 'Could not save your data: ' + error.message);
+    return res.status(200).json({ ok: true, updatedAt: now });
   }
 
   return fail(res, 400, 'Unknown or missing action: ' + action);
