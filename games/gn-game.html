@@ -42,6 +42,78 @@
     return tag + html;
   }
 
+  function stripGameAds(html) {
+    return html
+      .replace(/<script\b[^>]*\bdata-r\s*=\s*["'][^"']*["'][^>]*>[\s\S]*?<\/script>/gi, '')
+      .replace(/<script\b[^>]*\bsrc\s*=\s*["'][^"']*(?:rev\.iq|r9x\.in|ailogic|doubleclick\.net|googlesyndication\.com|googleadservices\.com|serviceclic\.com|atpnd\.com|cloudpiko\.com|bellnewyork\.org|gamemonetize|st39\/sdk)[^"']*["'][^>]*>[\s\S]*?<\/script>/gi, '');
+  }
+
+  function adGuard() {
+    var AD_RE = /(?:rev\.iq|r9x\.in|ailogic|doubleclick\.net|googlesyndication\.com|googleadservices\.com|serviceclic\.com|atpnd\.com|cloudpiko\.com|bellnewyork\.org|gamemonetize|st39\/sdk|freebuisness\/html@main\/sdk\.js)/i;
+    function isAd(u) { return AD_RE.test(String(u || '')); }
+    function clean(node) {
+      if (!node || node.nodeType !== 1) return false;
+      var tag = node.tagName;
+      if (tag === 'SCRIPT' && isAd(node.getAttribute('src') || node.src)) { node.remove(); return true; }
+      if (tag === 'IFRAME' && (isAd(node.src) || /^(?:gpt_unit|google_ads_iframe)/.test(node.id || ''))) { node.remove(); return true; }
+      if (tag === 'INS' && /^gpt_unit/.test(node.id || '')) { node.remove(); return true; }
+      return false;
+    }
+    var appendChild = Node.prototype.appendChild;
+    Node.prototype.appendChild = function (child) {
+      if (clean(child)) return child;
+      return appendChild.apply(this, arguments);
+    };
+    var insertBefore = Node.prototype.insertBefore;
+    Node.prototype.insertBefore = function (child, ref) {
+      if (clean(child)) return child;
+      return insertBefore.apply(this, arguments);
+    };
+    ['append', 'prepend'].forEach(function (name) {
+      var orig = Element.prototype[name];
+      if (!orig) return;
+      Element.prototype[name] = function () {
+        var args = Array.prototype.slice.call(arguments);
+        for (var i = 0; i < args.length; i++) {
+          if (clean(args[i])) args.splice(i--, 1);
+        }
+        return orig.apply(this, args);
+      };
+    });
+    var origFetch = window.fetch;
+    if (origFetch) {
+      window.fetch = function (input, init) {
+        var u = typeof input === 'string' ? input : ((input && input.url) || '');
+        if (isAd(u)) return Promise.reject(new Error('Blocked ad request'));
+        return origFetch.apply(this, arguments);
+      };
+    }
+    var origOpen = XMLHttpRequest.prototype.open;
+    XMLHttpRequest.prototype.open = function (method, url) {
+      if (isAd(url)) { this.__adBlocked = true; return; }
+      return origOpen.apply(this, arguments);
+    };
+    var origSend = XMLHttpRequest.prototype.send;
+    XMLHttpRequest.prototype.send = function () {
+      if (this.__adBlocked) return;
+      return origSend.apply(this, arguments);
+    };
+    var origWindowOpen = window.open;
+    if (origWindowOpen) {
+      window.open = function (url) {
+        if (isAd(url)) return null;
+        return origWindowOpen.apply(window, arguments);
+      };
+    }
+  }
+
+  function injectAdGuard(html) {
+    const tag = '<script>(' + adGuard.toString() + ')();<\/script>';
+    if (/<head[^>]*>/i.test(html)) return html.replace(/<head[^>]*>/i, function (m) { return m + tag; });
+    if (/<html[^>]*>/i.test(html)) return html.replace(/<html[^>]*>/i, function (m) { return m + '<head>' + tag + '</head>'; });
+    return tag + html;
+  }
+
   async function loadGame() {
     const loader = document.getElementById('loader');
     const error = document.getElementById('error');
@@ -63,7 +135,9 @@
       if (!res.ok) throw new Error('HTTP ' + res.status);
       let html = await res.text();
       if (!html || /^\s*Couldn't find the requested file/i.test(html)) throw new Error('Game file is missing');
+      html = stripGameAds(html);
       html = injectBase(html, url);
+      html = injectAdGuard(html);
       const doc = frame.contentDocument || (frame.contentWindow && frame.contentWindow.document);
       if (!doc) throw new Error('Frame is not ready');
       doc.open();
