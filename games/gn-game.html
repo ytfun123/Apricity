@@ -119,6 +119,57 @@
     return tag + html;
   }
 
+  function karlsonKeyRemap() {
+    var P = KeyboardEvent.prototype;
+    function getDesc(name) {
+      var o = P;
+      while (o && o !== Object.prototype) {
+        var d = Object.getOwnPropertyDescriptor(o, name);
+        if (d) return d;
+        o = Object.getPrototypeOf(o);
+      }
+      return null;
+    }
+    function wrap(name, map) {
+      var d = getDesc(name);
+      if (!d) return;
+      var read = d.get || function () { return d.value; };
+      var write = d.set;
+      var def = {
+        configurable: true,
+        enumerable: d.enumerable,
+        get: function () { return map(read.call(this), this); }
+      };
+      if (write) def.set = function (v) { write.call(this, v); };
+      Object.defineProperty(P, name, def);
+    }
+    var shiftDesc = getDesc('shiftKey');
+    var shiftRead = shiftDesc && shiftDesc.get;
+    function isShift(e) { return !!(shiftRead && shiftRead.call(e)); }
+    wrap('keyCode', function (v) { return v === 16 ? 17 : v; });
+    wrap('which', function (v) { return v === 16 ? 17 : v; });
+    wrap('code', function (v) { return v === 'ShiftLeft' ? 'ControlLeft' : v === 'ShiftRight' ? 'ControlRight' : v; });
+    wrap('key', function (v) { return v === 'Shift' ? 'Control' : v; });
+    wrap('ctrlKey', function (v, e) { return v || isShift(e); });
+    wrap('shiftKey', function (v, e) { return isShift(e) ? false : v; });
+    var origGetModifierState = P.getModifierState;
+    if (origGetModifierState) {
+      P.getModifierState = function (k) {
+        var shift = isShift(this);
+        if (shift && k === 'Shift') return false;
+        if (shift && k === 'Control') return true;
+        return origGetModifierState.call(this, k);
+      };
+    }
+  }
+
+  function injectKarlsonKeyRemap(html) {
+    const tag = '<script>(' + karlsonKeyRemap.toString() + ')();<\/script>';
+    if (/<head[^>]*>/i.test(html)) return html.replace(/<head[^>]*>/i, function (m) { return m + tag; });
+    if (/<html[^>]*>/i.test(html)) return html.replace(/<html[^>]*>/i, function (m) { return m + '<head>' + tag + '</head>'; });
+    return tag + html;
+  }
+
   async function loadGame() {
     const loader = document.getElementById('loader');
     const error = document.getElementById('error');
@@ -143,6 +194,7 @@
       html = stripGameAds(html);
       html = injectBase(html, url);
       html = injectAdGuard(html);
+      if (/^542-fix2\.html$/i.test(file)) html = injectKarlsonKeyRemap(html);
       const doc = frame.contentDocument || (frame.contentWindow && frame.contentWindow.document);
       if (!doc) throw new Error('Frame is not ready');
       doc.open();

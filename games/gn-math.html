@@ -2081,6 +2081,55 @@ function stripGameAds(html) {
         .replace(/<script\b[^>]*\bdata-r\s*=\s*["'][^"']*["'][^>]*>[\s\S]*?<\/script>/gi, '')
         .replace(/<script\b[^>]*\bsrc\s*=\s*["'][^"']*(?:rev\.iq|r9x\.in|ailogic|doubleclick\.net|googlesyndication\.com|googleadservices\.com|serviceclic\.com|atpnd\.com|cloudpiko\.com|bellnewyork\.org|gamemonetize|st39\/sdk)[^"']*["'][^>]*>[\s\S]*?<\/script>/gi, '');
 }
+function karlsonKeyRemap() {
+    var P = KeyboardEvent.prototype;
+    function getDesc(name) {
+        var o = P;
+        while (o && o !== Object.prototype) {
+            var d = Object.getOwnPropertyDescriptor(o, name);
+            if (d) return d;
+            o = Object.getPrototypeOf(o);
+        }
+        return null;
+    }
+    function wrap(name, map) {
+        var d = getDesc(name);
+        if (!d) return;
+        var read = d.get || function () { return d.value; };
+        var write = d.set;
+        var def = { configurable: true, enumerable: d.enumerable, get: function () { return map(read.call(this), this); } };
+        if (write) def.set = function (v) { write.call(this, v); };
+        Object.defineProperty(P, name, def);
+    }
+    var shiftDesc = getDesc('shiftKey');
+    var shiftRead = shiftDesc && shiftDesc.get;
+    function isShift(e) { return !!(shiftRead && shiftRead.call(e)); }
+    wrap('keyCode', function (v) { return v === 16 ? 17 : v; });
+    wrap('which', function (v) { return v === 16 ? 17 : v; });
+    wrap('code', function (v) { return v === 'ShiftLeft' ? 'ControlLeft' : v === 'ShiftRight' ? 'ControlRight' : v; });
+    wrap('key', function (v) { return v === 'Shift' ? 'Control' : v; });
+    wrap('ctrlKey', function (v, e) { return v || isShift(e); });
+    wrap('shiftKey', function (v, e) { return isShift(e) ? false : v; });
+    var origGetModifierState = P.getModifierState;
+    if (origGetModifierState) {
+        P.getModifierState = function (k) {
+            var shift = isShift(this);
+            if (shift && k === 'Shift') return false;
+            if (shift && k === 'Control') return true;
+            return origGetModifierState.call(this, k);
+        };
+    }
+}
+function injectKarlsonKeyRemap(html) {
+    var tag = '<script>(' + karlsonKeyRemap.toString() + ')();<\/script>';
+    if (/<head[^>]*>/i.test(html)) return html.replace(/<head[^>]*>/i, function (m) { return m + tag; });
+    if (/<html[^>]*>/i.test(html)) return html.replace(/<html[^>]*>/i, function (m) { return m + '<head>' + tag + '</head>'; });
+    return tag + html;
+}
+function patchGameHtml(html, g) {
+    if (g && (/karlson/i.test(g.name || '') || /542-fix2\.html/i.test(g.url || ''))) return injectKarlsonKeyRemap(html);
+    return html;
+}
 async function openGame(id) {
     const g = state.games.find(x => x.id === id);
     if (!g) return;
@@ -2125,6 +2174,7 @@ async function openGame(id) {
             h = await r2.text();
         }
         h = stripGameAds(h);
+        h = patchGameHtml(h, g);
         f.contentDocument.open();
         f.contentDocument.write(h);
         f.contentDocument.close();
@@ -2165,12 +2215,14 @@ function aboutBlank() {
             fetch(g.url.replace("{COVER_URL}", CONFIG.covers).replace("{HTML_URL}", "https://cdn.jsdelivr.net/gh/freebuisness/html@main") + "?t=" + Date.now()).then(r=>r.text()).then(hh => {
                 w.document.open();
                 hh = stripGameAds(hh);
+                hh = patchGameHtml(hh, g);
                 w.document.write(hh);
                 w.document.close();
             });
 	} else {
             w.document.open();
             h = stripGameAds(h);
+            h = patchGameHtml(h, g);
             w.document.write(h);
             w.document.close();
 	}
