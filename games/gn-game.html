@@ -50,12 +50,17 @@
 
   function adGuard() {
     var AD_RE = /(?:rev\.iq|r9x\.in|ailogic|doubleclick\.net|googlesyndication\.com|googleadservices\.com|serviceclic\.com|atpnd\.com|cloudpiko\.com|bellnewyork\.org|gamemonetize|st39\/sdk|freebuisness\/html@main\/sdk\.js)/i;
-    function isAd(u) { return AD_RE.test(String(u || '')); }
+    function isAd(u) {
+      u = String(u || '');
+      if (!u) return false;
+      if (AD_RE.test(u)) return true;
+      try { return AD_RE.test(new URL(u, document.baseURI || location.href).href); } catch (e) { return false; }
+    }
     function clean(node) {
       if (!node || node.nodeType !== 1) return false;
       var tag = node.tagName;
-      if (tag === 'SCRIPT' && isAd(node.getAttribute('src') || node.src)) { node.remove(); return true; }
-      if (tag === 'IFRAME' && (isAd(node.src) || /^(?:gpt_unit|google_ads_iframe)/.test(node.id || ''))) { node.remove(); return true; }
+      if (tag === 'SCRIPT' && (isAd(node.getAttribute('src')) || isAd(node.src))) { node.remove(); return true; }
+      if (tag === 'IFRAME' && (isAd(node.getAttribute('src')) || isAd(node.src) || /^(?:gpt_unit|google_ads_iframe)/.test(node.id || ''))) { node.remove(); return true; }
       if (tag === 'INS' && /^gpt_unit/.test(node.id || '')) { node.remove(); return true; }
       return false;
     }
