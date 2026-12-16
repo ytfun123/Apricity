@@ -1,28 +1,32 @@
-// /api/ai-account.js — optional email accounts for Apricity AI.
+// /api/ai-account.js — accounts for Apricity (username + password, or email code).
 //
-// No passwords. You type an email, we mail six digits, you type them back, and
-// you have an account. An account keeps the two things that otherwise live in
-// one browser:
+// Sign in with a username and password (no email needed), or type an email,
+// get six digits and type them back. An account keeps the things that
+// otherwise live in one browser:
 //   * the chats, stored under the account instead of only in localStorage
 //   * the boost, because the account remembers the gateway uid it was made with
 //     and signing in sets that uid again (the Pi keys boosts by uid)
 //
 // Endpoints, all same-origin:
-//   GET  /api/ai-account?action=me             { email: null } or { email, chats }
+//   GET  /api/ai-account?action=me             { email, username, chats }
+//   POST /api/ai-account?action=register       { username, password } -> session cookie
+//   POST /api/ai-account?action=login          { username, password } -> session cookie
 //   POST /api/ai-account?action=start          { email }        -> mails a code
 //   POST /api/ai-account?action=verify         { email, code }  -> session cookie
 //   POST /api/ai-account?action=logout
 //   POST /api/ai-account?action=chats          { chats }        -> replaced
+//   GET  /api/ai-account?action=data           -> saved site data
+//   POST /api/ai-account?action=data           { data }         -> save site data
 //
 // SETUP — Vercel → Settings → Environment Variables:
 //   RESEND_API_KEY              from resend.com
-//   MAIL_FROM                   "Apricity AI <hello@yourdomain.com>" (verified there)
+//   MAIL_FROM                   "Apricity <hello@yourdomain.com>" (verified there)
 //   AI_SHARED_SECRET            already set; it also peppers the code hashes
 //   AI_SUPABASE_URL / AI_SUPABASE_SERVICE_KEY   already set
 // And run supabase/account.sql once in the Supabase SQL editor.
 
 import { createClient } from '@supabase/supabase-js';
-import { createHash, randomBytes, randomInt } from 'crypto';
+import { createHash, randomBytes, randomInt, scryptSync, timingSafeEqual } from 'crypto';
 import {
   supabaseAdmin,
   readUidCookie,
@@ -41,6 +45,9 @@ const MAX_CHATS = 40;
 const MAX_CHAT_BYTES = 900 * 1024;
 const MAX_SITE_DATA_BYTES = 300 * 1024;
 const EMAIL_RE = /^[^@\s]+@[^@\s.]+\.[a-z]{2,}$/i;
+const USERNAME_RE = /^[A-Za-z0-9_.-]{3,30}$/;
+const PASSWORD_MIN = 6;
+const PASSWORD_MAX = 200;
 
 const fail = (res, status, error) => res.status(status).json({ error });
 const sha256 = (s) => createHash('sha256').update(s).digest('hex');
@@ -56,6 +63,47 @@ function normalizeEmail(value) {
 // address.
 function codeHash(email, code) {
   return sha256(email + ':' + code + ':' + (process.env.AI_SHARED_SECRET || 'apricity'));
+}
+
+function validateUsernamePassword(usernameRaw, passwordRaw) {
+  const username = String(usernameRaw || '').trim();
+  const password = String(passwordRaw == null ? '' : passwordRaw);
+  if (!USERNAME_RE.test(username)) {
+    return { error: 'Username must be 3 to 30 characters: letters, numbers, dots, dashes or underscores.' };
+  }
+  if (password.length < PASSWORD_MIN) return { error: 'Password must be at least 6 characters.' };
+  if (password.length > PASSWORD_MAX) return { error: 'Password is too long.' };
+  return { username, password };
+}
+
+function hashPassword(password) {
+  const salt = randomBytes(16).toString('hex');
+  const hash = scryptSync(password, salt, 64).toString('hex');
+  return 'scrypt$' + salt + '$' + hash;
+}
+
+function checkPassword(password, stored) {
+  const parts = String(stored || '').split('$');
+  if (parts.length !== 3 || parts[0] !== 'scrypt' || !parts[1] || !parts[2]) return false;
+  try {
+    const want = Buffer.from(parts[2], 'hex');
+    const got = scryptSync(password, parts[1], want.length);
+    return got.length === want.length && timingSafeEqual(got, want);
+  } catch {
+    return false;
+  }
+}
+
+async function issueSession(res, sb, account) {
+  const token = randomBytes(32).toString('base64url');
+  const { error } = await sb.from('ai_sessions').insert({
+    token_hash: sha256(token),
+    account_id: account.id,
+    expires_at: new Date(Date.now() + SESSION_DAYS * 86_400_000).toISOString(),
+  });
+  if (error) return 'Could not open a session: ' + error.message;
+  addCookie(res, sessionCookie(token));
+  return null;
 }
 
 function sessionCookie(token) {
@@ -109,7 +157,7 @@ async function currentAccount(sb, req) {
 
   const { data: account } = await sb
     .from('ai_accounts')
-    .select('id, email, uid, chats')
+    .select('id, email, username, uid, chats')
     .eq('id', session.account_id)
     .maybeSingle();
 
@@ -308,6 +356,79 @@ async function handleVerify(req, res, sb, body) {
   });
 }
 
+async function handleRegister(req, res, sb, body) {
+  const v = validateUsernamePassword(body.username, body.password);
+  if (v.error) return fail(res, 400, v.error);
+  const username = v.username;
+  const usernameKey = username.toLowerCase();
+
+  const { data: existing } = await sb
+    .from('ai_accounts')
+    .select('id')
+    .eq('username_key', usernameKey)
+    .maybeSingle();
+  if (existing) return fail(res, 409, 'That username is taken. Pick another one.');
+
+  const browserUid = readUidCookie(req);
+  const now = new Date().toISOString();
+  const { data: created, error } = await sb
+    .from('ai_accounts')
+    .insert({
+      username,
+      password_hash: hashPassword(v.password),
+      uid: browserUid || mintUid(),
+      last_login_at: now,
+    })
+    .select('id, username, uid, chats')
+    .single();
+  if (error) {
+    if (error.code === '23505') return fail(res, 409, 'That username is taken. Pick another one.');
+    return fail(res, 500, 'Could not create the account: ' + error.message);
+  }
+  if (created.uid !== browserUid) setUidCookie(res, created.uid);
+  const sessErr = await issueSession(res, sb, created);
+  if (sessErr) return fail(res, 500, sessErr);
+  return res.status(200).json({
+    ok: true,
+    username: created.username,
+    chats: Array.isArray(created.chats) ? created.chats : [],
+  });
+}
+
+async function handleLogin(req, res, sb, body) {
+  const username = String(body.username || '').trim();
+  const password = String(body.password == null ? '' : body.password);
+  if (!username || !password) return fail(res, 400, 'Enter your username and password.');
+
+  const { data: account } = await sb
+    .from('ai_accounts')
+    .select('id, username, password_hash, uid, chats')
+    .eq('username_key', username.toLowerCase())
+    .maybeSingle();
+  if (!account || !account.password_hash || !checkPassword(password, account.password_hash)) {
+    return fail(res, 401, 'Wrong username or password.');
+  }
+
+  const browserUid = readUidCookie(req);
+  const uid = account.uid || browserUid || mintUid();
+  const now = new Date().toISOString();
+  const { data: updated, error } = await sb
+    .from('ai_accounts')
+    .update({ uid, last_login_at: now })
+    .eq('id', account.id)
+    .select('id, username, uid, chats')
+    .single();
+  if (error) return fail(res, 500, 'Could not sign you in: ' + error.message);
+  if (updated.uid !== browserUid) setUidCookie(res, updated.uid);
+  const sessErr = await issueSession(res, sb, updated);
+  if (sessErr) return fail(res, 500, sessErr);
+  return res.status(200).json({
+    ok: true,
+    username: updated.username,
+    chats: Array.isArray(updated.chats) ? updated.chats : [],
+  });
+}
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
 
@@ -319,13 +440,16 @@ export default async function handler(req, res) {
 
   if (action === 'me' && req.method === 'GET') {
     const account = await currentAccount(sb, req);
-    if (!account) return res.status(200).json({ email: null, chats: [] });
+    if (!account) return res.status(200).json({ email: null, username: null, chats: [] });
     return res.status(200).json({
-      email: account.email,
+      email: account.email || null,
+      username: account.username || null,
       chats: Array.isArray(account.chats) ? account.chats : [],
     });
   }
 
+  if (action === 'register' && req.method === 'POST') return handleRegister(req, res, sb, body);
+  if (action === 'login' && req.method === 'POST') return handleLogin(req, res, sb, body);
   if (action === 'start' && req.method === 'POST') return handleStart(res, sb, body);
   if (action === 'verify' && req.method === 'POST') return handleVerify(req, res, sb, body);
 

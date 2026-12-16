@@ -1,4 +1,4 @@
-// Sends the six-digit sign-in code.
+// Sends the six-digit Apricity account sign-in code.
 //
 // Two ways, in order of preference:
 //
@@ -35,21 +35,21 @@ async function sendViaResend(to, code) {
   const from = process.env.MAIL_FROM;
 
   const text =
-    `Your Apricity AI code is ${code}.\n\n` +
+    `Your Apricity code is ${code}.\n\n` +
     `It works for ${MINUTES} minutes, and only once.\n` +
     `If you did not ask for this, ignore this message - nothing changes.\n`;
 
   // Kept plain on purpose: a code in a mail client is read, not admired, and
   // heavy HTML is the first thing a strict school or company filter drops.
   const html =
-    `<p>Your Apricity AI code is <b style="font-size:22px;letter-spacing:4px">${code}</b>.</p>` +
+    `<p>Your Apricity code is <b style="font-size:22px;letter-spacing:4px">${code}</b>.</p>` +
     `<p>It works for ${MINUTES} minutes, and only once.<br>` +
     `If you did not ask for this, ignore this message - nothing changes.</p>`;
 
   const r = await fetch(RESEND_URL, {
     method: 'POST',
     headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ from, to: [to], subject: `Apricity AI code ${code}`, text, html }),
+    body: JSON.stringify({ from, to: [to], subject: `Apricity code ${code}`, text, html }),
   }).catch(() => null);
 
   if (!r) return { ok: false, error: 'The mail service is unreachable right now.' };

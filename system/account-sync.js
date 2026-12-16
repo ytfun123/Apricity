@@ -15,6 +15,8 @@
 
   const state = {
     email: null,
+    username: null,
+    identity: null,
     signedIn: false,
     status: '',
     timer: null,
@@ -125,7 +127,7 @@
   }
 
   async function push(force) {
-    if (!state.signedIn || !state.email || state.busy) return;
+    if (!state.signedIn || !state.identity || state.busy) return;
     const snap = snapshot();
     const raw = JSON.stringify(snap);
     if (!force && raw === state.lastSent) return;
@@ -137,7 +139,7 @@
     if (r.ok) {
       state.lastSent = raw;
       state.status = 'Saved ' + new Date().toLocaleTimeString();
-      writeMarker(state.email);
+      writeMarker(state.identity);
     } else if (r.status === 401) {
       signedOut('Your session ended. Sign in again.');
     } else {
@@ -162,6 +164,8 @@
     stopPolling();
     state.signedIn = false;
     state.email = null;
+    state.username = null;
+    state.identity = null;
     state.lastSent = '';
     state.status = message || '';
     notify();
@@ -169,11 +173,15 @@
 
   async function refresh() {
     const me = await acctApi('me');
-    if (!me.ok || !me.data.email) {
+    const info = me.data || {};
+    const identity = info.email || (info.username ? '@' + info.username : '');
+    if (!me.ok || !identity) {
       signedOut('');
       return false;
     }
-    state.email = me.data.email;
+    state.email = info.email || '';
+    state.username = info.username || '';
+    state.identity = identity;
     state.signedIn = true;
     state.status = 'Syncing…';
     notify();
@@ -191,7 +199,7 @@
 
     const cloud = res.data && res.data.data ? res.data.data : null;
     const marker = readMarker();
-    const newLink = !marker || marker.email !== state.email;
+    const newLink = !marker || marker.email !== state.identity;
     const restored = cloud ? applyCloud(cloud, newLink) : 0;
 
     state.lastSent = '';
@@ -217,6 +225,18 @@
 
   async function verify(email, code) {
     const r = await acctApi('verify', { email: email, code: code });
+    if (r.ok) await refresh();
+    return r;
+  }
+
+  async function register(username, password) {
+    const r = await acctApi('register', { username: username, password: password });
+    if (r.ok) await refresh();
+    return r;
+  }
+
+  async function login(username, password) {
+    const r = await acctApi('login', { username: username, password: password });
     if (r.ok) await refresh();
     return r;
   }
@@ -247,13 +267,95 @@
       if (signedOutBox) signedOutBox.style.display = s.signedIn ? 'none' : 'block';
       if (signedBox) signedBox.style.display = s.signedIn ? 'block' : 'none';
       const who = $('acctWho');
-      if (who) who.textContent = s.email || '';
+      if (who) who.textContent = s.username ? s.username : (s.email || '');
       const st = $('acctStatus');
       if (st) st.textContent = s.status || '';
     }
 
     state.listeners.add(paint);
     paint(state);
+
+    const methodUser = $('acctMethodUser');
+    const methodEmail = $('acctMethodEmail');
+    const userPane = $('acctUserPane');
+    const emailPane = $('acctEmailPane');
+    const signinTab = $('acctTabSignin');
+    const signupTab = $('acctTabSignup');
+    const confirmWrap = $('acctConfirmWrap');
+    const usernameEl = $('acctUsername');
+    const passwordEl = $('acctPassword');
+    const confirmEl = $('acctConfirm');
+    const userSubmit = $('acctUserSubmit');
+    let authMode = 'signin';
+
+    function styleTab(btn, active) {
+      if (!btn) return;
+      if (active) {
+        btn.style.background = 'var(--md-sys-color-primary)';
+        btn.style.color = 'var(--md-sys-color-on-primary)';
+        btn.style.borderColor = 'transparent';
+      } else {
+        btn.style.background = 'transparent';
+        btn.style.color = 'var(--md-sys-color-on-surface)';
+        btn.style.borderColor = 'var(--yt-border2)';
+      }
+    }
+    function setMethod(m) {
+      if (userPane) userPane.style.display = m === 'user' ? 'block' : 'none';
+      if (emailPane) emailPane.style.display = m === 'email' ? 'block' : 'none';
+      styleTab(methodUser, m === 'user');
+      styleTab(methodEmail, m === 'email');
+      setNote('');
+    }
+    function setAuthMode(m) {
+      authMode = m;
+      if (confirmWrap) confirmWrap.style.display = m === 'signup' ? 'block' : 'none';
+      if (userSubmit) userSubmit.textContent = m === 'signup' ? 'Create account' : 'Sign in';
+      styleTab(signinTab, m === 'signin');
+      styleTab(signupTab, m === 'signup');
+      setNote('');
+    }
+    if (methodUser && methodEmail) {
+      methodUser.addEventListener('click', () => setMethod('user'));
+      methodEmail.addEventListener('click', () => setMethod('email'));
+      setMethod('user');
+    }
+    if (signinTab && signupTab) {
+      signinTab.addEventListener('click', () => setAuthMode('signin'));
+      signupTab.addEventListener('click', () => setAuthMode('signup'));
+      setAuthMode('signin');
+    }
+
+    async function submitUserAuth() {
+      if (!usernameEl || !passwordEl || !userSubmit) return;
+      const username = usernameEl.value.trim();
+      const password = passwordEl.value || '';
+      if (!username || !password) {
+        setNote('Enter your username and password.');
+        return;
+      }
+      if (authMode === 'signup') {
+        if (username.length < 3) { setNote('Username must be at least 3 characters.'); return; }
+        if (password.length < 6) { setNote('Password must be at least 6 characters.'); return; }
+        if (password !== ((confirmEl && confirmEl.value) || '')) { setNote('Passwords do not match.'); return; }
+      }
+      userSubmit.disabled = true;
+      setNote(authMode === 'signin' ? 'Signing in…' : 'Creating account…', true);
+      const r = authMode === 'signin' ? await login(username, password) : await register(username, password);
+      userSubmit.disabled = false;
+      if (!r.ok) {
+        setNote(r.data.error || 'That did not work.');
+        return;
+      }
+      passwordEl.value = '';
+      if (confirmEl) confirmEl.value = '';
+      usernameEl.value = '';
+      setNote(authMode === 'signin' ? 'Signed in. Your data is saved to this account.' : 'Account created. Your data is saved to this account.', true);
+    }
+    if (userSubmit) userSubmit.addEventListener('click', submitUserAuth);
+    [passwordEl, confirmEl].forEach((el) => {
+      if (el) el.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitUserAuth(); });
+    });
 
     $('acctSend').addEventListener('click', async () => {
       const email = emailEl.value.replace(/\s+/g, '').trim();
@@ -328,10 +430,18 @@
     refresh: refresh,
     sendCode: sendCode,
     verify: verify,
+    register: register,
+    login: login,
     signOut: signOut,
     syncNow: function () { return push(true); },
     getState: function () {
-      return { email: state.email, signedIn: state.signedIn, status: state.status };
+      return {
+        email: state.email,
+        username: state.username,
+        identity: state.identity,
+        signedIn: state.signedIn,
+        status: state.status,
+      };
     },
     onChange: function (fn) { state.listeners.add(fn); },
   };
